@@ -1,9 +1,12 @@
 import os
 import json
-from typing import TypedDict
 import httpx
 import time
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from typing import Optional, TypedDict
+from uuid import UUID
+
+from app.clients.ollama_tools import TOOLS, run_tool
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_TIMEOUT_SECONDS = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "300"))
@@ -74,37 +77,118 @@ def generate_chat(
 
 
 
+MAX_TOOL_ROUNDS = 4
+
+
 def stream_chat(
     model: str,
     messages: list[OllamaMessage],
+    *,
+    user_id: Optional[UUID] = None,
+    conversation_id: Optional[UUID] = None,
 ) -> Iterator[dict]:
-    payload = {
-        "model": model,
-        "messages": messages,
-        "stream": True,
-    }
+    history = list(messages)
+    tools = [
+        tool for tool in TOOLS
+        if user_id is not None or tool["function"]["name"] != "search_conversations"
+    ]
+    tools_enabled = True
+    prompt_tokens = 0
+    completion_tokens = 0
 
-    with httpx.stream( "POST", f"{OLLAMA_BASE_URL}/api/chat", json=payload, timeout=OLLAMA_TIMEOUT_SECONDS) as response:
-        response.raise_for_status()
+    with httpx.Client(base_url=OLLAMA_BASE_URL, timeout=OLLAMA_TIMEOUT_SECONDS) as client:
+        for round_number in range(MAX_TOOL_ROUNDS + 1):
+            payload = {"model": model, "messages": history, "stream": True}
+            if tools_enabled and round_number < MAX_TOOL_ROUNDS:
+                payload["tools"] = tools
 
-        for line in response.iter_lines():
-            if not line:
+            turn = yield from _stream_chat_request(client, payload, allow_tool_fallback=round_number == 0)
+            if turn is None:
+                tools_enabled = False
                 continue
 
+            assistant, prompt, completion = turn
+            prompt_tokens += prompt
+            completion_tokens += completion
+            tool_calls = assistant.get("tool_calls", [])
+            if not tool_calls:
+                break
+            if round_number == MAX_TOOL_ROUNDS:
+                raise OllamaClientError("Ollama exceeded the tool call limit")
+
+            history.append(assistant)
+            history.extend(_run_tool_calls(tool_calls, user_id=user_id, conversation_id=conversation_id))
+        else:
+            raise OllamaClientError("Ollama exceeded the tool call limit")
+
+    yield {"type": "done", "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens}
+
+
+def _stream_chat_request(
+    client: httpx.Client,
+    payload: dict,
+    *,
+    allow_tool_fallback: bool,
+) -> Generator[dict, None, Optional[tuple[dict, int, int]]]:
+    """Stream one assistant turn. Return None to retry without tools."""
+    with client.stream("POST", "/api/chat", json=payload) as response:
+        if allow_tool_fallback and response.status_code == 400:
+            response.read()
+            if "does not support tools" in response.text.casefold():
+                return None
+
+        return (yield from _stream_assistant(_read_chat_chunks(response)))
+
+
+def _read_chat_chunks(response: httpx.Response) -> Iterator[dict]:
+    response.raise_for_status()
+    for line in response.iter_lines():
+        if line:
             chunk = json.loads(line)
+            if chunk.get("error"):
+                raise OllamaClientError(chunk["error"])
+            yield chunk
 
-            if chunk.get("done"):
-                yield {
-                    "type": "done",
-                    "prompt_tokens": chunk.get("prompt_eval_count", 0),
-                    "completion_tokens": chunk.get("eval_count", 0),
-                }
-                return
 
-            content = chunk.get("message", {}).get("content", "")
+def _stream_assistant(chunks: Iterator[dict]) -> Generator[dict, None, tuple[dict, int, int]]:
+    """Yield visible text and collect the assistant turn for Ollama history."""
+    assistant = {"role": "assistant", "content": ""}
+    thinking = []
+    tool_calls = []
 
-            if content:
-                yield {
-                    "type": "content",
-                    "content": content,
-                }
+    for chunk in chunks:
+        message = chunk.get("message", {})
+        content = message.get("content", "")
+        if content:
+            assistant["content"] += content
+            yield {"type": "content", "content": content}
+        if message.get("thinking"):
+            thinking.append(message["thinking"])
+        tool_calls.extend(message.get("tool_calls") or [])
+        if chunk.get("done"):
+            if tool_calls:
+                assistant["tool_calls"] = tool_calls
+                if thinking:
+                    assistant["thinking"] = "".join(thinking)
+            return assistant, chunk.get("prompt_eval_count", 0), chunk.get("eval_count", 0)
+
+    raise OllamaClientError("Ollama closed the stream before finishing")
+
+
+def _run_tool_calls(
+    tool_calls: list[dict],
+    *,
+    user_id: Optional[UUID],
+    conversation_id: Optional[UUID],
+) -> Iterator[dict]:
+    """Execute each requested tool and produce its reply for Ollama."""
+    for call in tool_calls:
+        function = call["function"]
+        name = function["name"]
+        yield {
+            "role": "tool",
+            "tool_name": name,
+            "content": run_tool(
+                name, function.get("arguments"), user_id=user_id, conversation_id=conversation_id,
+            ),
+        }

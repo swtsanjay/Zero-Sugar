@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import Optional
 from uuid import UUID
-from sqlalchemy import insert, select, update, delete
+from sqlalchemy import insert, or_, select, update, delete
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import SQLAlchemyError
 from app.models.conversation import ConversationTable
+from app.models.message import MessageTable
 from app.core.db import paginate, transaction_scope
 
 def get_by_id(
@@ -55,7 +56,7 @@ def change(
             .returning(ConversationTable)
         )
         if user_id is not None:
-            query = query.values(user_id = user_id)
+            query = query.where(ConversationTable.user_id == user_id)
         if title is not None:
             query = query.values(title = title)
         if model is not None:
@@ -90,6 +91,32 @@ def get(
         )
     except SQLAlchemyError as e:
         raise SQLAlchemyError(e)
+
+def search(
+    user_id: UUID,
+    keyword: str,
+    limit: int,
+    exclude_conversation_id: Optional[UUID] = None,
+):
+    matching_message = select(MessageTable.id).where(
+        MessageTable.conversation_id == ConversationTable.id,
+        MessageTable.deleted_at.is_(None),
+        MessageTable.content.icontains(keyword, autoescape=True),
+    ).exists()
+    query = select(
+        ConversationTable.id, ConversationTable.title, ConversationTable.updated_at,
+    ).where(
+        ConversationTable.user_id == user_id,
+        ConversationTable.deleted_at.is_(None),
+        or_(ConversationTable.title.icontains(keyword, autoescape=True), matching_message),
+    )
+    if exclude_conversation_id is not None:
+        query = query.where(ConversationTable.id != exclude_conversation_id)
+
+    query = query.order_by(ConversationTable.updated_at.desc(), ConversationTable.id).limit(limit)
+    with transaction_scope() as connection:
+        return connection.execute(query).mappings().all()
+
 
 def remove(
     id: Optional[UUID] = None,

@@ -148,7 +148,12 @@ def stream_start_conversation(
     started_at = time.perf_counter()
 
     try:
-        for chunk in stream_chat(model=model, messages=[{"role": "user", "content": content}]):
+        for chunk in stream_chat(
+            model=model,
+            messages=[{"role": "user", "content": content}],
+            user_id=user_id,
+            conversation_id=conversation["id"],
+        ):
             if chunk["type"] == "content":
                 complete_content += chunk["content"]
                 yield create_sse_event("content", {
@@ -231,7 +236,7 @@ def regenerate_message(
     }
 
 
-def stream_regenerate_message(message_id: UUID, model: str) -> Iterator[str]:
+def stream_regenerate_message(message_id: UUID, model: str, user_id: UUID) -> Iterator[str]:
     message = get_by_id(message_id)
     if message is None:
         raise ValueError("Message not found")
@@ -264,7 +269,12 @@ def stream_regenerate_message(message_id: UUID, model: str) -> Iterator[str]:
     ]
 
     try:
-        for chunk in stream_chat(model=model, messages=regeneration_context):
+        for chunk in stream_chat(
+            model=model,
+            messages=regeneration_context,
+            user_id=user_id,
+            conversation_id=message["conversation_id"],
+        ):
             if chunk["type"] == "content":
                 complete_content += chunk["content"]
                 yield create_sse_event("content", {
@@ -357,6 +367,7 @@ def stream_message(
     conversation_id: UUID,
     content: str,
     model: str,
+    user_id: UUID,
 ) -> Iterator[str]:
     old_messages = get_messages(conversation_id=conversation_id, page=1, limit=20)["items"]
 
@@ -408,6 +419,8 @@ def stream_message(
         for chunk in stream_chat(
             model=model,
             messages=ollama_messages,
+            user_id=user_id,
+            conversation_id=conversation_id,
         ):
             if chunk["type"] == "content":
                 chunk_content = chunk["content"]
