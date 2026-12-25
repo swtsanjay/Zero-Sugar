@@ -4,9 +4,9 @@ import httpx
 import time
 from collections.abc import Generator, Iterator
 from typing import Optional, TypedDict
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from app.clients.ollama_tools import TOOLS, run_tool
+from app.clients.ollama_tools import TOOL_HANDLERS, TOOLS, run_tool
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_TIMEOUT_SECONDS = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "300"))
@@ -90,7 +90,7 @@ def stream_chat(
     history = list(messages)
     tools = [
         tool for tool in TOOLS
-        if user_id is not None or tool["function"]["name"] != "search_conversations"
+        if user_id is not None or "user_id" not in TOOL_HANDLERS[tool["function"]["name"]].context_fields
     ]
     tools_enabled = True
     prompt_tokens = 0
@@ -117,7 +117,9 @@ def stream_chat(
                 raise OllamaClientError("Ollama exceeded the tool call limit")
 
             history.append(assistant)
-            history.extend(_run_tool_calls(tool_calls, user_id=user_id, conversation_id=conversation_id))
+            yield from _run_tool_calls(
+                tool_calls, history, user_id=user_id, conversation_id=conversation_id,
+            )
         else:
             raise OllamaClientError("Ollama exceeded the tool call limit")
 
@@ -177,18 +179,29 @@ def _stream_assistant(chunks: Iterator[dict]) -> Generator[dict, None, tuple[dic
 
 def _run_tool_calls(
     tool_calls: list[dict],
+    history: list[dict],
     *,
     user_id: Optional[UUID],
     conversation_id: Optional[UUID],
 ) -> Iterator[dict]:
-    """Execute each requested tool and produce its reply for Ollama."""
+    """Stream public activity and keep the actual tool results in Ollama's history."""
     for call in tool_calls:
         function = call["function"]
         name = function["name"]
-        yield {
-            "role": "tool",
-            "tool_name": name,
-            "content": run_tool(
-                name, function.get("arguments"), user_id=user_id, conversation_id=conversation_id,
-            ),
+        activity = {
+            "type": "tool",
+            "id": str(uuid4()),
+            "name": name if name in TOOL_HANDLERS else "unknown",
         }
+        yield {**activity, "status": "running"}
+        try:
+            result = run_tool(
+                name, function.get("arguments"), user_id=user_id, conversation_id=conversation_id,
+            )
+            status = "failed" if "error" in json.loads(result) else "succeeded"
+        except Exception:
+            yield {**activity, "status": "failed"}
+            raise
+
+        history.append({"role": "tool", "tool_name": name, "content": result})
+        yield {**activity, "status": status}

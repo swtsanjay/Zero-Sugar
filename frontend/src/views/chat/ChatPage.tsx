@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMessageListData, useStreamMessage, useStreamRegenerateMessage } from '../../hooks/api/useMessage';
 import { useAvailableModels } from '../../hooks/api/usePublic';
-import type { ChatMessage } from '../../types/message';
+import type { ChatMessage, StreamToolActivity } from '../../types/message';
 import ChatPanel from './components/ChatPanel';
 import ConversationSidebar from './components/ConversationSidebar';
 
@@ -16,6 +16,7 @@ export default function ChatPage() {
 	const [content, setContent] = useState('');
 	const [selectedModel, setSelectedModel] = useState('');
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
+	const [toolActivity, setToolActivity] = useState<Record<string, StreamToolActivity[]>>({});
 	const [sendError, setSendError] = useState<string | null>(null);
 	const [regeneratingMessageId, setRegeneratingMessageId] = useState<string | null>(null);
 	const optimisticMessageIds = useRef<{ userId: string; assistantId: string } | null>(null);
@@ -33,7 +34,18 @@ export default function ChatPage() {
 		}
 	}, [conversationId, messageHistory.dataUpdatedAt, availableModels.data]);
 
+	function updateToolActivity(activity: StreamToolActivity) {
+		setToolActivity((current) => {
+			const entries = current[activity.message_id] ?? [];
+			const updated = entries.some((entry) => entry.id === activity.id)
+				? entries.map((entry) => entry.id === activity.id ? activity : entry)
+				: [...entries, activity];
+			return { ...current, [activity.message_id]: updated };
+		});
+	}
+
 	const streamedMessage = useStreamMessage({
+		onToolActivity: updateToolActivity,
 		onStart: (response) => {
 			const optimisticIds = optimisticMessageIds.current;
 			if (pendingStreamRef.current) pendingStreamRef.current.started = true;
@@ -111,7 +123,9 @@ export default function ChatPage() {
 	});
 
 	const streamedRegeneration = useStreamRegenerateMessage({
+		onToolActivity: updateToolActivity,
 		onStart: ({ assistant_message }) => {
+			setToolActivity((current) => ({ ...current, [assistant_message.id]: [] }));
 			setMessages((current) => current.map((message) => (
 				message.id === assistant_message.id ? assistant_message : message
 			)));
@@ -241,6 +255,7 @@ export default function ChatPage() {
 			<ChatPanel
 				conversationId={conversationId}
 				messages={messages}
+				toolActivity={toolActivity}
 				content={content}
 				model={selectedModel}
 				models={availableModels.data ?? []}

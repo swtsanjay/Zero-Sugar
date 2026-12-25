@@ -124,6 +124,28 @@ def get(conversation_id: UUID = None, page: int = 1, limit: int = 20, all: bool 
     except SQLAlchemyError as e:
         raise SQLAlchemyError(e)
 
+def get_owned_conversation_messages(conversation_id: UUID, user_id: UUID, limit: int):
+    # The outer join distinguishes an empty owned chat from a missing or inaccessible chat.
+    query = (
+        select(MessageTable.role, func.substr(MessageTable.content, 1, 4000).label("content"))
+        .select_from(ConversationTable)
+        .outerjoin(
+            MessageTable,
+            (MessageTable.conversation_id == ConversationTable.id)
+            & MessageTable.deleted_at.is_(None),
+        )
+        .where(
+            ConversationTable.id == conversation_id,
+            ConversationTable.user_id == user_id,
+            ConversationTable.deleted_at.is_(None),
+        )
+        .order_by(MessageTable.sequence_number.desc())
+        .limit(limit)
+    )
+    with transaction_scope() as connection:
+        return connection.execute(query).mappings().all()
+
+
 def remove(id: Optional[UUID] = None, conversation_id: Optional[UUID] = None, connection: Optional[Connection] = None) -> list[UUID]:
     if id is None and conversation_id is None:
         raise ValueError("Either id or conversation_id is required")

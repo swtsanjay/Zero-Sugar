@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import type { UseMutationOptions } from '@tanstack/react-query';
 import { createMessage, getMessages, regenerateMessage, streamMessage, streamRegenerateMessage } from '../../api/message.api';
 import type { ApiResponse } from '../../types/api';
-import type { ChatMessage, CreateMessageInput, CreateMessageResponse, MessageList, RegenerateMessageInput, RegenerateMessageResponse, StreamMessageContent, StreamMessageDone, StreamMessageInput, StreamMessageStart, StreamRegenerateDone, StreamRegenerateStart } from '../../types/message';
+import type { ChatMessage, CreateMessageInput, CreateMessageResponse, MessageList, RegenerateMessageInput, RegenerateMessageResponse, StreamMessageContent, StreamMessageDone, StreamMessageInput, StreamMessageStart, StreamRegenerateDone, StreamRegenerateStart, StreamToolActivity } from '../../types/message';
 import API_ENDPOINTS from '../../constants/api-endpoints';
 
 export function useMessageListData(conversationId: string | null) {
@@ -73,6 +73,7 @@ export function useCreateMessage(options: CreateMessageOptions = {}) {
 type StreamMessageOptions = {
 	onStart?: (data: StreamMessageStart) => void
 	onContent?: (data: StreamMessageContent) => void
+	onToolActivity?: (data: StreamToolActivity) => void
 	onSuccess?: (data: StreamMessageDone) => void
 	onCancelled?: () => void
 	onError?: (error: Error) => void
@@ -96,6 +97,7 @@ export function useStreamMessage(options: StreamMessageOptions = {}) {
 			const result = await streamMessage(input, {
 				onStart: (data) => optionsRef.current.onStart?.(data),
 				onContent: (data) => optionsRef.current.onContent?.(data),
+				onToolActivity: (data) => optionsRef.current.onToolActivity?.(data),
 			}, controller.signal);
 
 			optionsRef.current.onSuccess?.(result);
@@ -128,6 +130,7 @@ export function useStreamMessage(options: StreamMessageOptions = {}) {
 type StreamRegenerateOptions = {
 	onStart?: (data: StreamRegenerateStart) => void
 	onContent?: (data: StreamMessageContent) => void
+	onToolActivity?: (data: StreamToolActivity) => void
 	onSuccess?: (data: StreamRegenerateDone) => void
 	onCancelled?: () => void
 	onError?: (error: Error) => void
@@ -150,6 +153,7 @@ export function useStreamRegenerateMessage(options: StreamRegenerateOptions = {}
 			const result = await streamRegenerateMessage(input, {
 				onStart: (data) => optionsRef.current.onStart?.(data),
 				onContent: (data) => optionsRef.current.onContent?.(data),
+				onToolActivity: (data) => optionsRef.current.onToolActivity?.(data),
 			}, controller.signal);
 			optionsRef.current.onSuccess?.(result);
 			await queryClient.invalidateQueries({

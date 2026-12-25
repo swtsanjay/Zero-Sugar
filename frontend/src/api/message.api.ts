@@ -1,12 +1,13 @@
 import API_ENDPOINTS from '../constants/api-endpoints';
 import type { ApiResponse } from '../types/api';
-import type { CreateMessageInput, CreateMessageResponse, MessageList, RegenerateMessageInput, RegenerateMessageResponse, StreamMessageContent, StreamMessageDone, StreamMessageInput, StreamMessageStart, StreamRegenerateDone, StreamRegenerateStart } from '../types/message';
+import type { CreateMessageInput, CreateMessageResponse, MessageList, RegenerateMessageInput, RegenerateMessageResponse, StreamMessageContent, StreamMessageDone, StreamMessageInput, StreamMessageStart, StreamRegenerateDone, StreamRegenerateStart, StreamToolActivity } from '../types/message';
 import { apiClient } from './client';
 import { getAccessToken } from '../utils/token-manager';
 
-type StreamMessageHandlers = {
-	onStart: (data: StreamMessageStart) => void
+type StreamMessageHandlers<StartData> = {
+	onStart: (data: StartData) => void
 	onContent: (data: StreamMessageContent) => void
+	onToolActivity?: (data: StreamToolActivity) => void
 }
 
 export async function createMessage(input: CreateMessageInput): Promise<CreateMessageResponse> {
@@ -46,7 +47,7 @@ export async function regenerateMessage(input: RegenerateMessageInput): Promise<
 async function consumeMessageStream<StartData, DoneData>(
 	endpoint: string,
 	body: object,
-	handlers: { onStart: (data: StartData) => void; onContent: (data: StreamMessageContent) => void },
+	handlers: StreamMessageHandlers<StartData>,
 	signal?: AbortSignal,
 ): Promise<DoneData> {
 	const baseUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
@@ -88,6 +89,7 @@ async function consumeMessageStream<StartData, DoneData>(
 
 		if (event === 'start') handlers.onStart(data as StartData);
 		if (event === 'content') handlers.onContent(data as StreamMessageContent);
+		if (event === 'tool') handlers.onToolActivity?.(data as StreamToolActivity);
 		if (event === 'done') completedMessage = data as DoneData;
 		if (event === 'error') {
 			const errorData = data as { message?: string };
@@ -112,7 +114,7 @@ async function consumeMessageStream<StartData, DoneData>(
 
 export function streamMessage(
 	input: StreamMessageInput,
-	handlers: StreamMessageHandlers,
+	handlers: StreamMessageHandlers<StreamMessageStart>,
 	signal?: AbortSignal,
 ): Promise<StreamMessageDone> {
 	const endpoint = input.conversationId
@@ -129,7 +131,7 @@ export function streamMessage(
 
 export function streamRegenerateMessage(
 	input: RegenerateMessageInput,
-	handlers: { onStart: (data: StreamRegenerateStart) => void; onContent: (data: StreamMessageContent) => void },
+	handlers: StreamMessageHandlers<StreamRegenerateStart>,
 	signal?: AbortSignal,
 ): Promise<StreamRegenerateDone> {
 	return consumeMessageStream<StreamRegenerateStart, StreamRegenerateDone>(

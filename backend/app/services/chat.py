@@ -23,6 +23,15 @@ def create_sse_event(event: str, data: dict) -> str:
     )
 
 
+def create_tool_activity_event(message_id: UUID, chunk: dict) -> str:
+    return create_sse_event("tool", {
+        "message_id": message_id,
+        "id": chunk["id"],
+        "name": chunk["name"],
+        "status": chunk["status"],
+    })
+
+
 def start_conversation(
     user_id: UUID,
     content: str,
@@ -160,6 +169,8 @@ def stream_start_conversation(
                     "message_id": assistant_message["id"],
                     "content": chunk["content"],
                 })
+            elif chunk["type"] == "tool":
+                yield create_tool_activity_event(assistant_message["id"], chunk)
             elif chunk["type"] == "done":
                 prompt_tokens = chunk.get("prompt_tokens", 0)
                 completion_tokens = chunk.get("completion_tokens", 0)
@@ -281,6 +292,8 @@ def stream_regenerate_message(message_id: UUID, model: str, user_id: UUID) -> It
                     "message_id": message_id,
                     "content": chunk["content"],
                 })
+            elif chunk["type"] == "tool":
+                yield create_tool_activity_event(message_id, chunk)
             elif chunk["type"] == "done":
                 completion_tokens = chunk.get("completion_tokens", 0)
 
@@ -434,6 +447,8 @@ def stream_message(
                     },
                 )
 
+            elif chunk["type"] == "tool":
+                yield create_tool_activity_event(assistant_message["id"], chunk)
             elif chunk["type"] == "done":
                 prompt_tokens = chunk.get("prompt_tokens", 0)
                 completion_tokens = chunk.get("completion_tokens", 0)

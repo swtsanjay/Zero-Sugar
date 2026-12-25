@@ -1,7 +1,7 @@
 import { MessageOutlined } from '@ant-design/icons';
 import { Alert, Button, Layout, Spin, Typography } from 'antd';
 import { useLayoutEffect, useRef } from 'react';
-import type { ChatMessage } from '../../../types/message';
+import type { ChatMessage, StreamToolActivity } from '../../../types/message';
 import AssistantMessageBubble from './AssistantMessageBubble';
 import MessageComposer from './MessageComposer';
 import UserMessageBubble from './UserMessageBubble';
@@ -12,6 +12,7 @@ const { Title, Text } = Typography;
 type ChatPanelProps = {
 	conversationId: string | null
 	messages: ChatMessage[]
+	toolActivity: Record<string, StreamToolActivity[]>
 	content: string
 	model: string
 	models: string[]
@@ -39,6 +40,7 @@ export default function ChatPanel(props: ChatPanelProps) {
 	const scrollContainerRef = useRef<HTMLElement>(null);
 	const previousLastMessageIdRef = useRef<string | null>(null);
 	const previousLastContentLengthRef = useRef(0);
+	const previousLastToolCountRef = useRef(0);
 	const previousScrollHeightRef = useRef<number | null>(null);
 	const wasLoadingOlderRef = useRef(false);
 	const shouldFollowStreamRef = useRef(true);
@@ -54,11 +56,13 @@ export default function ChatPanel(props: ChatPanelProps) {
 
 		const lastMessageId = messages[messages.length - 1]?.id ?? null;
 		const lastMessageContentLength = messages[messages.length - 1]?.content.length ?? 0;
+		const lastToolCount = lastMessageId ? props.toolActivity[lastMessageId]?.length ?? 0 : 0;
 		if (lastMessageId && lastMessageId !== previousLastMessageIdRef.current && shouldFollowStreamRef.current) {
 			container.scrollTo({ top: container.scrollHeight, behavior: previousLastMessageIdRef.current ? 'smooth' : 'auto' });
 		} else if (
 			lastMessageId
-			&& lastMessageContentLength > previousLastContentLengthRef.current
+			&& (lastMessageContentLength > previousLastContentLengthRef.current
+				|| lastToolCount > previousLastToolCountRef.current)
 			&& shouldFollowStreamRef.current
 		) {
 			container.scrollTop = container.scrollHeight;
@@ -66,8 +70,9 @@ export default function ChatPanel(props: ChatPanelProps) {
 
 		previousLastMessageIdRef.current = lastMessageId;
 		previousLastContentLengthRef.current = lastMessageContentLength;
+		previousLastToolCountRef.current = lastToolCount;
 		wasLoadingOlderRef.current = props.isLoadingOlder;
-	}, [messages, props.isLoadingOlder]);
+	}, [messages, props.isLoadingOlder, props.toolActivity]);
 
 	const handleScroll = () => {
 		const container = scrollContainerRef.current;
@@ -105,6 +110,7 @@ export default function ChatPanel(props: ChatPanelProps) {
 							<AssistantMessageBubble
 								key={message.id}
 								message={message}
+								toolActivity={props.toolActivity[message.id]}
 								isRegenerating={props.regeneratingMessageId === message.id}
 								disableRegenerate={props.regeneratingMessageId !== null || props.isSending}
 								isOptimistic={message.id.startsWith('optimistic-assistant-') || (message.status === 'streaming' && !message.content)}

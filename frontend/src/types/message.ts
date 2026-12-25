@@ -53,6 +53,13 @@ export type StreamMessageContent = {
 	content: string
 }
 
+export type StreamToolActivity = {
+	message_id: string
+	id: string
+	name: string
+	status: 'running' | 'succeeded' | 'failed'
+}
+
 export type StreamMessageDone = StreamMessageStart
 
 export type StreamRegenerateStart = {
