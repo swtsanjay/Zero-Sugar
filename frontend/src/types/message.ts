@@ -40,6 +40,7 @@ export type StreamMessageInput = {
 	conversationId?: string | null
 	content: string
 	model: string
+	think?: boolean
 }
 
 export type StreamMessageStart = {
@@ -72,6 +73,7 @@ export type RegenerateMessageInput = {
 	messageId: string
 	conversationId: string
 	model: string
+	think?: boolean
 }
 
 export type RegenerateMessageResponse = {

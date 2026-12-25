@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getAvailableModels } from '../../api/public.api';
+import { getAvailableModels, getChatSettings } from '../../api/public.api';
 import API_ENDPOINTS from '../../constants/api-endpoints';
 
 export function useAvailableModels() {
@@ -9,5 +9,12 @@ export function useAvailableModels() {
 		select: (response) => response.data ?? [],
 		staleTime: 5 * 60 * 1000,
 		refetchOnWindowFocus: false,
+	});
+}
+
+export function useChatSettings() {
+	return useQuery({
+		queryKey: [API_ENDPOINTS.CHAT_SETTINGS],
+		queryFn: getChatSettings,
 	});
 }

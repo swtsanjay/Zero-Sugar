@@ -129,7 +129,7 @@ export function streamMessage(
 
 	return consumeMessageStream<StreamMessageStart, StreamMessageDone>(
 		endpoint,
-		{ content: input.content, model: input.model },
+		{ content: input.content, model: input.model, think: input.think },
 		handlers,
 		signal,
 	);
@@ -142,7 +142,7 @@ export function streamRegenerateMessage(
 ): Promise<StreamRegenerateDone> {
 	return consumeMessageStream<StreamRegenerateStart, StreamRegenerateDone>(
 		`${API_ENDPOINTS.REGENERATE_MESSAGE}/${input.messageId}`,
-		{ model: input.model },
+		{ model: input.model, think: input.think },
 		handlers,
 		signal,
 	);

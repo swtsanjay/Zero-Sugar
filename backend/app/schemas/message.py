@@ -2,12 +2,13 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictBool, field_validator
 from app.schemas.conversation import PaginationResponse
 
 class MessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=500)
     model: str = Field(min_length=1, max_length=100)
+    think: Optional[StrictBool] = None
 
     @field_validator("content", mode="before")
     @classmethod
@@ -23,6 +24,7 @@ class MessageCreate(BaseModel):
 
 class MessageRegenerate(BaseModel):
     model: str = Field(min_length=1, max_length=100)
+    think: Optional[StrictBool] = None
 
 
 

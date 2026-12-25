@@ -15,6 +15,9 @@ type ChatPanelProps = {
 	toolActivity: Record<string, StreamToolActivity[]>
 	content: string
 	model: string
+	think: boolean | null
+	isThinkLoading: boolean
+	onThinkChange: (value: boolean) => void
 	models: string[]
 	isModelsLoading: boolean
 	hasModelsError: boolean
@@ -122,6 +125,9 @@ export default function ChatPanel(props: ChatPanelProps) {
 			</main>
 
 			<MessageComposer
+				think={props.think}
+				isThinkLoading={props.isThinkLoading}
+				onThinkChange={props.onThinkChange}
 				value={props.content}
 				model={props.model}
 				models={props.models}

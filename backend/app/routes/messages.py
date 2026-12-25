@@ -27,7 +27,7 @@ def require_conversation_owner(conversation_id: UUID, user_id: UUID) -> None:
 @router.post('/start-conversation', status_code=201)
 def create_message(data: MessageCreate, user_id: CurrentUserId):
     return StreamingResponse(
-        stream_start_conversation(user_id=user_id, content=data.content, model=data.model),
+        stream_start_conversation(user_id=user_id, content=data.content, model=data.model, think=data.think),
         media_type="text/event-stream",
     )
 
@@ -40,6 +40,7 @@ def create_next_message(conversation_id: UUID, data: MessageCreate, user_id: Cur
             content=data.content,
             model=data.model,
             user_id=user_id,
+            think=data.think,
         ),
         media_type="text/event-stream",
     )
@@ -51,7 +52,7 @@ def regenerate_assistant_message(message_id: UUID, data: MessageRegenerate, user
         raise NotFoundError("Message not found")
     require_conversation_owner(message["conversation_id"], user_id)
     return StreamingResponse(
-        stream_regenerate_message(message_id=message_id, model=data.model, user_id=user_id),
+        stream_regenerate_message(message_id=message_id, model=data.model, user_id=user_id, think=data.think),
         media_type="text/event-stream",
     )
 

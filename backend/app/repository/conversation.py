@@ -101,18 +101,21 @@ def search(
     keyword: str,
     limit: int,
     exclude_conversation_id: Optional[UUID] = None,
+    *,
+    related_terms: tuple[str, ...] = (),
 ):
+    terms = (keyword, *related_terms)
     matching_message = select(MessageTable.id).where(
         MessageTable.conversation_id == ConversationTable.id,
         MessageTable.deleted_at.is_(None),
-        MessageTable.content.icontains(keyword, autoescape=True),
+        or_(*(MessageTable.content.icontains(term, autoescape=True) for term in terms)),
     ).exists()
     query = select(
         ConversationTable.id, ConversationTable.title, ConversationTable.updated_at,
     ).where(
         ConversationTable.user_id == user_id,
         ConversationTable.deleted_at.is_(None),
-        or_(ConversationTable.title.icontains(keyword, autoescape=True), matching_message),
+        or_(matching_message, *(ConversationTable.title.icontains(term, autoescape=True) for term in terms)),
     )
     if exclude_conversation_id is not None:
         query = query.where(ConversationTable.id != exclude_conversation_id)

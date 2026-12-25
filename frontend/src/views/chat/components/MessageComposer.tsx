@@ -1,5 +1,5 @@
 import { RobotOutlined, SendOutlined, StopOutlined } from '@ant-design/icons';
-import { Alert, Button, Input, Select, Typography } from 'antd';
+import { Alert, Button, Input, Select, Switch, Typography } from 'antd';
 
 const { Text } = Typography;
 
@@ -8,6 +8,9 @@ type MessageComposerProps = {
 	isSending: boolean
 	error: string | null
 	model: string
+	think: boolean | null
+	isThinkLoading: boolean
+	onThinkChange: (value: boolean) => void
 	models: string[]
 	isModelsLoading: boolean
 	hasModelsError: boolean
@@ -18,7 +21,7 @@ type MessageComposerProps = {
 	onDismissError: () => void
 }
 
-export default function MessageComposer({ value, isSending, error, model, models, isModelsLoading, hasModelsError, onChange, onModelChange, onSend, onStop, onDismissError }: MessageComposerProps) {
+export default function MessageComposer({ value, isSending, error, model, think, isThinkLoading, onThinkChange, models, isModelsLoading, hasModelsError, onChange, onModelChange, onSend, onStop, onDismissError }: MessageComposerProps) {
 	return (
 		<footer className="message-composer z-10 mx-auto w-full max-w-3xl shrink-0 p-4 sm:p-6">
 			{error ? <Alert className="mb-3" type="error" showIcon message={error} closable onClose={onDismissError} /> : null}
@@ -34,6 +37,16 @@ export default function MessageComposer({ value, isSending, error, model, models
 					className="min-w-44"
 					aria-label="AI model"
 				/>
+				<div className="ml-2 flex items-center gap-2">
+					<Text>Think{think === null && !isThinkLoading ? ' (model default)' : ''}</Text>
+					<Switch
+						aria-label="Think"
+						checked={think ?? true}
+						loading={isThinkLoading}
+						disabled={isSending || isThinkLoading}
+						onChange={onThinkChange}
+					/>
+				</div>
 			</div>
 			<Input
 				value={value}

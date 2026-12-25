@@ -1,6 +1,7 @@
 const API_ENDPOINTS = {
 	HEALTH: '/database-health',
 	MODELS: '/public/get-allmodels',
+	CHAT_SETTINGS: '/public/chat-settings',
 	CREATE_ACCOUNT: '/user/create-account',
 	LOGIN: '/user/login',
 	REFRESH: '/user/refresh',

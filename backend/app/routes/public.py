@@ -1,5 +1,6 @@
 import os
 from fastapi import APIRouter
+from app.clients.ollama import OLLAMA_THINK
 from app.core.responses import ApiResponse, success_response
 
 
@@ -17,3 +18,8 @@ def get_all_models():
         data=ALL_LLMS,
         message="Models fetched successfully",
     )
+
+
+@router.get("/chat-settings")
+def get_chat_settings():
+    return {"think": OLLAMA_THINK}

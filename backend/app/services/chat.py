@@ -2,6 +2,7 @@ import time
 import json
 import logging
 from uuid import UUID
+from typing import Optional
 from collections.abc import Iterator
 from fastapi.encoders import jsonable_encoder
 from app.database import engine
@@ -123,6 +124,7 @@ def stream_start_conversation(
     user_id: UUID,
     content: str,
     model: str,
+    think: Optional[bool] = None,
 ) -> Iterator[str]:
     initial_title = " ".join(content.split())[:80] or "New conversation"
     with transaction_scope() as connection:
@@ -168,6 +170,7 @@ def stream_start_conversation(
             messages=[{"role": "user", "content": content}],
             user_id=user_id,
             conversation_id=conversation["id"],
+            think=think,
         ):
             if chunk["type"] == "content":
                 complete_content += chunk["content"]
@@ -268,7 +271,9 @@ def regenerate_message(
     }
 
 
-def stream_regenerate_message(message_id: UUID, model: str, user_id: UUID) -> Iterator[str]:
+def stream_regenerate_message(
+    message_id: UUID, model: str, user_id: UUID, think: Optional[bool] = None,
+) -> Iterator[str]:
     message = get_by_id(message_id)
     if message is None:
         raise ValueError("Message not found")
@@ -306,6 +311,7 @@ def stream_regenerate_message(message_id: UUID, model: str, user_id: UUID) -> It
             messages=regeneration_context,
             user_id=user_id,
             conversation_id=message["conversation_id"],
+            think=think,
         ):
             if chunk["type"] == "content":
                 complete_content += chunk["content"]
@@ -402,6 +408,7 @@ def stream_message(
     content: str,
     model: str,
     user_id: UUID,
+    think: Optional[bool] = None,
 ) -> Iterator[str]:
     old_messages = get_messages(conversation_id=conversation_id, page=1, limit=20)["items"]
 
@@ -455,6 +462,7 @@ def stream_message(
             messages=ollama_messages,
             user_id=user_id,
             conversation_id=conversation_id,
+            think=think,
         ):
             if chunk["type"] == "content":
                 chunk_content = chunk["content"]

@@ -89,8 +89,10 @@ def stream_chat(
     *,
     user_id: Optional[UUID] = None,
     conversation_id: Optional[UUID] = None,
+    think: Optional[bool] = None,
 ) -> Iterator[dict]:
     history = list(messages)
+    effective_think = OLLAMA_THINK if think is None else think
     tools = [
         tool for tool in TOOLS
         if user_id is not None or "user_id" not in TOOL_HANDLERS[tool["function"]["name"]].context_fields
@@ -102,8 +104,8 @@ def stream_chat(
     with httpx.Client(base_url=OLLAMA_BASE_URL, timeout=OLLAMA_TIMEOUT_SECONDS) as client:
         for round_number in range(MAX_TOOL_ROUNDS + 1):
             payload = {"model": model, "messages": history, "stream": True}
-            if OLLAMA_THINK is not None:
-                payload["think"] = OLLAMA_THINK
+            if effective_think is not None:
+                payload["think"] = effective_think
             if tools_enabled and round_number < MAX_TOOL_ROUNDS:
                 payload["tools"] = tools
 

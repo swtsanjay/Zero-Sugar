@@ -2,7 +2,7 @@ import { Layout } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMessageListData, useStreamMessage, useStreamRegenerateMessage } from '../../hooks/api/useMessage';
-import { useAvailableModels } from '../../hooks/api/usePublic';
+import { useAvailableModels, useChatSettings } from '../../hooks/api/usePublic';
 import type { ChatMessage, StreamToolActivity } from '../../types/message';
 import ChatPanel from './components/ChatPanel';
 import ConversationSidebar from './components/ConversationSidebar';
@@ -13,6 +13,8 @@ export default function ChatPage() {
 	const conversationId = routeConversationId ?? null;
 	const messageHistory = useMessageListData(conversationId);
 	const availableModels = useAvailableModels();
+	const chatSettings = useChatSettings();
+	const [thinkOverride, setThinkOverride] = useState<boolean>();
 	const [content, setContent] = useState('');
 	const [selectedModel, setSelectedModel] = useState('');
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -222,6 +224,7 @@ export default function ChatPage() {
 			conversationId,
 			content: trimmedContent,
 			model: selectedModel,
+			think: thinkOverride,
 		});
 	};
 
@@ -230,7 +233,7 @@ export default function ChatPage() {
 
 		setSendError(null);
 		setRegeneratingMessageId(messageId);
-		void streamedRegeneration.start({ messageId, conversationId, model: selectedModel });
+		void streamedRegeneration.start({ messageId, conversationId, model: selectedModel, think: thinkOverride });
 	};
 
 	const stopGeneration = () => {
@@ -258,6 +261,9 @@ export default function ChatPage() {
 				toolActivity={toolActivity}
 				content={content}
 				model={selectedModel}
+				think={thinkOverride ?? chatSettings.data?.think ?? null}
+				isThinkLoading={chatSettings.isPending}
+				onThinkChange={setThinkOverride}
 				models={availableModels.data ?? []}
 				isModelsLoading={availableModels.isLoading}
 				hasModelsError={availableModels.isError}

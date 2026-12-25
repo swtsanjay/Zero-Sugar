@@ -64,6 +64,7 @@ def search_web(query: str, limit: int = 3) -> dict:
 def search_conversations(
     query: str,
     limit: int = 5,
+    related_queries: Optional[list[str]] = None,
     *,
     user_id: UUID,
     conversation_id: Optional[UUID],
@@ -73,7 +74,19 @@ def search_conversations(
     if type(limit) is not int or not 1 <= limit <= 10:
         raise ValueError("Limit must be an integer from 1 to 10.")
 
-    matches = search(user_id, query.strip(), limit, exclude_conversation_id=conversation_id)
+    terms = [query.strip()]
+    if related_queries is not None:
+        if not isinstance(related_queries, list) or len(related_queries) > 5:
+            raise ValueError("Provide up to five related search phrases.")
+        for phrase in related_queries:
+            if not isinstance(phrase, str) or not 0 < len(phrase.strip()) <= 100:
+                raise ValueError("Related search phrases must be between 1 and 100 characters.")
+            if phrase.strip().casefold() not in {term.casefold() for term in terms}:
+                terms.append(phrase.strip())
+
+    matches = search(
+        user_id, terms[0], limit, exclude_conversation_id=conversation_id, related_terms=tuple(terms[1:]),
+    )
     return {"conversations": [
         {
             "conversation_id": str(match["id"]),
@@ -185,14 +198,22 @@ TOOLS = [
         "function": {
             "name": "search_conversations",
             "description": (
-                "Find the signed-in user's past conversations by a short literal keyword or phrase "
-                "in their title or messages. Returns IDs, titles, dates, and links. "
+                "Find the signed-in user's past conversations by literal phrases in titles or messages. "
+                "For broad topics, pass related_queries with likely names, roles, or synonyms. "
+                "For example, for Indian government officials, try Narendra Modi, prime minister, "
+                "and cabinet minister. Review messages from promising matches before answering. "
+                "If results are empty, try different terms before concluding. Returns IDs, titles, dates, and links. "
                 "Use the returned URLs when linking to matches."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "query": {"type": "string", "minLength": 1, "maxLength": 100},
+                    "related_queries": {
+                        "type": "array", "maxItems": 5,
+                        "items": {"type": "string", "minLength": 1, "maxLength": 100},
+                        "description": "Alternative literal phrases. A match on any phrase qualifies.",
+                    },
                     "limit": {"type": "integer", "minimum": 1, "maximum": 10, "default": 5},
                 },
                 "required": ["query"],
