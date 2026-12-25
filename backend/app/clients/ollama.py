@@ -10,6 +10,7 @@ from app.clients.ollama_tools import TOOL_HANDLERS, TOOLS, run_tool
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_TIMEOUT_SECONDS = float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "300"))
+OLLAMA_THINK = {"true": True, "false": False}.get(os.getenv("OLLAMA_THINK", "").strip().lower())
 
 
 class OllamaMessage(TypedDict):
@@ -38,6 +39,8 @@ def generate_chat(
         "messages": messages,
         "stream": False,
     }
+    if OLLAMA_THINK is not None:
+        payload["think"] = OLLAMA_THINK
 
     try:
         start_time = time.perf_counter()
@@ -99,6 +102,8 @@ def stream_chat(
     with httpx.Client(base_url=OLLAMA_BASE_URL, timeout=OLLAMA_TIMEOUT_SECONDS) as client:
         for round_number in range(MAX_TOOL_ROUNDS + 1):
             payload = {"model": model, "messages": history, "stream": True}
+            if OLLAMA_THINK is not None:
+                payload["think"] = OLLAMA_THINK
             if tools_enabled and round_number < MAX_TOOL_ROUNDS:
                 payload["tools"] = tools
 

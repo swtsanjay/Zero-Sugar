@@ -1,10 +1,12 @@
 import time
 import json
+import logging
 from uuid import UUID
 from collections.abc import Iterator
 from fastapi.encoders import jsonable_encoder
 from app.database import engine
 from app.repository.conversation import create as create_conversation
+from app.repository.conversation import change as change_conversation
 from app.repository.conversation import get_by_id as get_conversation_by_id
 from app.repository.message import change as change_message
 from app.repository.message import create as create_message
@@ -12,6 +14,7 @@ from app.repository.message import get as get_messages, get_by_id
 from app.clients.ollama import generate_chat, stream_chat
 from app.core.db import transaction_scope
 
+logger = logging.getLogger(__name__)
 
 
 def create_sse_event(event: str, data: dict) -> str:
@@ -100,11 +103,7 @@ def start_conversation(
         }
 
 
-def stream_start_conversation(
-    user_id: UUID,
-    content: str,
-    model: str,
-) -> Iterator[str]:
+def generate_conversation_title(content: str, model: str) -> str:
     title_result = generate_chat(
         model=model,
         messages=[{
@@ -113,16 +112,23 @@ def stream_start_conversation(
                 "Create a short title for the following conversation. "
                 "Return only the title, without Markdown, quotes, labels, "
                 "explanations, or emojis. Keep it under 80 characters.\n\n"
-                f"User message: {content}"
+                f"User message: {content[:2000]}"
             ),
         }],
     )
-    conversation_title = " ".join(title_result["content"].split()).strip()[:200]
+    return " ".join(title_result["content"].split()).strip(' "`')[:80]
 
+
+def stream_start_conversation(
+    user_id: UUID,
+    content: str,
+    model: str,
+) -> Iterator[str]:
+    initial_title = " ".join(content.split())[:80] or "New conversation"
     with transaction_scope() as connection:
         conversation = create_conversation(
             user_id=user_id,
-            title=conversation_title or content[:200],
+            title=initial_title,
             model=model,
             connection=connection,
         )
@@ -188,12 +194,6 @@ def stream_start_conversation(
                 status="completed",
                 connection=connection,
             )
-
-        yield create_sse_event("done", {
-            "conversation": conversation,
-            "user_message": updated_user_message,
-            "assistant_message": updated_assistant_message,
-        })
     except GeneratorExit:
         change_message(id=assistant_message["id"], content=complete_content, status="cancelled")
         raise
@@ -204,6 +204,27 @@ def stream_start_conversation(
             "message": "Assistant response generation failed.",
         })
         raise
+
+    yield create_sse_event("done", {
+        "conversation": conversation,
+        "user_message": updated_user_message,
+        "assistant_message": updated_assistant_message,
+    })
+
+    if not complete_content.strip():
+        return
+    try:
+        title = generate_conversation_title(content, model)
+        if title and title != initial_title:
+            updated = change_conversation(
+                id=conversation["id"], user_id=user_id,
+                title=title, expected_title=initial_title,
+            )
+            if updated is not None:
+                yield create_sse_event("title", {"conversation_id": updated["id"], "title": updated["title"]})
+    except Exception:
+        logger.exception("Could not generate a title for conversation %s", conversation["id"])
+
 
 def regenerate_message(
     message_id: UUID,

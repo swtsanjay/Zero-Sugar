@@ -4,10 +4,12 @@ import type { CreateMessageInput, CreateMessageResponse, MessageList, Regenerate
 import { apiClient } from './client';
 import { getAccessToken } from '../utils/token-manager';
 
-type StreamMessageHandlers<StartData> = {
+type StreamMessageHandlers<StartData, DoneData> = {
 	onStart: (data: StartData) => void
 	onContent: (data: StreamMessageContent) => void
 	onToolActivity?: (data: StreamToolActivity) => void
+	onDone?: (data: DoneData) => void
+	onTitle?: () => void
 }
 
 export async function createMessage(input: CreateMessageInput): Promise<CreateMessageResponse> {
@@ -47,7 +49,7 @@ export async function regenerateMessage(input: RegenerateMessageInput): Promise<
 async function consumeMessageStream<StartData, DoneData>(
 	endpoint: string,
 	body: object,
-	handlers: StreamMessageHandlers<StartData>,
+	handlers: StreamMessageHandlers<StartData, DoneData>,
 	signal?: AbortSignal,
 ): Promise<DoneData> {
 	const baseUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
@@ -90,7 +92,11 @@ async function consumeMessageStream<StartData, DoneData>(
 		if (event === 'start') handlers.onStart(data as StartData);
 		if (event === 'content') handlers.onContent(data as StreamMessageContent);
 		if (event === 'tool') handlers.onToolActivity?.(data as StreamToolActivity);
-		if (event === 'done') completedMessage = data as DoneData;
+		if (event === 'done') {
+			completedMessage = data as DoneData;
+			handlers.onDone?.(completedMessage);
+		}
+		if (event === 'title') handlers.onTitle?.();
 		if (event === 'error') {
 			const errorData = data as { message?: string };
 			throw new Error(errorData.message ?? 'Response generation failed');
@@ -114,7 +120,7 @@ async function consumeMessageStream<StartData, DoneData>(
 
 export function streamMessage(
 	input: StreamMessageInput,
-	handlers: StreamMessageHandlers<StreamMessageStart>,
+	handlers: StreamMessageHandlers<StreamMessageStart, StreamMessageDone>,
 	signal?: AbortSignal,
 ): Promise<StreamMessageDone> {
 	const endpoint = input.conversationId
@@ -131,7 +137,7 @@ export function streamMessage(
 
 export function streamRegenerateMessage(
 	input: RegenerateMessageInput,
-	handlers: StreamMessageHandlers<StreamRegenerateStart>,
+	handlers: StreamMessageHandlers<StreamRegenerateStart, StreamRegenerateDone>,
 	signal?: AbortSignal,
 ): Promise<StreamRegenerateDone> {
 	return consumeMessageStream<StreamRegenerateStart, StreamRegenerateDone>(

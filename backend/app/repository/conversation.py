@@ -48,6 +48,8 @@ def change(
     title: Optional[str] = None,
     model: Optional[str] = None,
     connection: Optional[Connection] = None,
+    *,
+    expected_title: Optional[str] = None,
 ):
     try:
         query = (
@@ -57,6 +59,8 @@ def change(
         )
         if user_id is not None:
             query = query.where(ConversationTable.user_id == user_id)
+        if expected_title is not None:
+            query = query.where(ConversationTable.title == expected_title)
         if title is not None:
             query = query.values(title = title)
         if model is not None:

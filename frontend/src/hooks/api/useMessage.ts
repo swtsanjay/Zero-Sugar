@@ -92,31 +92,47 @@ export function useStreamMessage(options: StreamMessageOptions = {}) {
 		const controller = new AbortController();
 		controllerRef.current = controller;
 		setIsStreaming(true);
+		let replyCompleted = false;
+
+		const finishStreaming = () => {
+			if (controllerRef.current === controller) {
+				controllerRef.current = null;
+				setIsStreaming(false);
+			}
+		};
 
 		try {
-			const result = await streamMessage(input, {
-				onStart: (data) => optionsRef.current.onStart?.(data),
+			await streamMessage(input, {
+				onStart: (data) => {
+					optionsRef.current.onStart?.(data);
+					if (data.conversation) {
+						void queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.CONVERSATION] });
+					}
+				},
 				onContent: (data) => optionsRef.current.onContent?.(data),
 				onToolActivity: (data) => optionsRef.current.onToolActivity?.(data),
+				onDone: (result) => {
+					replyCompleted = true;
+					optionsRef.current.onSuccess?.(result);
+					const conversationId = result.conversation?.id ?? input.conversationId;
+					if (conversationId) {
+						void queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.MESSAGE, conversationId] })
+							.finally(finishStreaming);
+					} else {
+						finishStreaming();
+					}
+				},
+				onTitle: () => {
+					void queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.CONVERSATION] });
+				},
 			}, controller.signal);
-
-			optionsRef.current.onSuccess?.(result);
-			if (result.conversation) {
-				await queryClient.invalidateQueries({ queryKey: [API_ENDPOINTS.CONVERSATION] });
-			}
-			const conversationId = result.conversation?.id ?? input.conversationId;
-			if (conversationId) {
-				await queryClient.invalidateQueries({
-					queryKey: [API_ENDPOINTS.MESSAGE, conversationId],
-				});
-			}
 		} catch (error) {
+			if (replyCompleted) return;
 			if (controller.signal.aborted) optionsRef.current.onCancelled?.();
 			else if (error instanceof Error) optionsRef.current.onError?.(error);
 			else optionsRef.current.onError?.(new Error('Response generation failed'));
 		} finally {
-			controllerRef.current = null;
-			setIsStreaming(false);
+			if (!replyCompleted) finishStreaming();
 		}
 	}, [queryClient]);
 
