@@ -1,9 +1,11 @@
 import { MessageOutlined } from '@ant-design/icons';
 import { Alert, Button, Layout, Spin, Typography } from 'antd';
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useConversationPdf } from '../../../hooks/api/useConversationPdf';
 import type { ChatMessage, StreamToolActivity } from '../../../types/message';
 import AssistantMessageBubble from './AssistantMessageBubble';
 import MessageComposer, { type VoiceComposerProps } from './MessageComposer';
+import PdfViewer from './PdfViewer';
 import UserMessageBubble from './UserMessageBubble';
 
 const { Content } = Layout;
@@ -40,6 +42,19 @@ type ChatPanelProps = VoiceComposerProps & {
 
 export default function ChatPanel(props: ChatPanelProps) {
 	const { conversationId, messages } = props;
+	const pdf = useConversationPdf(conversationId);
+	const attachment = pdf.attachment.data;
+	const [pdfPreview, setPdfPreview] = useState<{ conversationId: string; page: number } | null>(null);
+
+	useEffect(() => {
+		setPdfPreview(null);
+	}, [conversationId]);
+
+	function openPdf(page = 1) {
+		if (attachment && page >= 1 && page <= attachment.page_count) {
+			setPdfPreview({ conversationId: attachment.conversation_id, page });
+		}
+	}
 	const centerVoice = !messages.length && !props.isHistoryLoading && !props.hasHistoryError
 		&& (props.voice.status !== 'idle' || props.voiceDraft);
 	const scrollContainerRef = useRef<HTMLElement>(null);
@@ -115,6 +130,8 @@ export default function ChatPanel(props: ChatPanelProps) {
 							<AssistantMessageBubble
 								key={message.id}
 								message={message}
+								onOpenPdfPage={attachment ? openPdf : undefined}
+								pdfPageCount={attachment?.page_count}
 								toolActivity={props.toolActivity[message.id]}
 								isSpeaking={props.spokenReply.speakingMessageId === message.id}
 								disableRead={props.voice.status !== 'idle'}
@@ -133,6 +150,9 @@ export default function ChatPanel(props: ChatPanelProps) {
 			</main>
 
 			<MessageComposer
+				conversationId={conversationId}
+				pdf={pdf}
+				onOpenPdf={() => openPdf()}
 				voice={props.voice}
 				voiceDraft={props.voiceDraft}
 				spokenReply={props.spokenReply}
@@ -152,6 +172,10 @@ export default function ChatPanel(props: ChatPanelProps) {
 				onStop={props.onStop}
 				onDismissError={props.onDismissSendError}
 			/>
+			{attachment && pdfPreview?.conversationId === conversationId && (
+				<PdfViewer key={attachment.conversation_id} attachment={attachment}
+					page={pdfPreview.page} onClose={() => setPdfPreview(null)} />
+			)}
 		</Content>
 	);
 }

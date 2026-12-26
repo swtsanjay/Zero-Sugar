@@ -5,6 +5,7 @@ import time
 from collections.abc import Generator, Iterator
 from typing import Optional, TypedDict
 from uuid import UUID, uuid4
+from app.services.pdf_search import has_attached_pdf
 
 from app.clients.ollama_tools import TOOL_HANDLERS, TOOLS, run_tool
 
@@ -92,6 +93,17 @@ def stream_chat(
     think: Optional[bool] = None,
 ) -> Iterator[dict]:
     history = list(messages)
+    if user_id is not None and conversation_id is not None:
+        if has_attached_pdf(conversation_id, user_id):
+            history.insert(0, {
+                "role": "system",
+                "content": (
+                    "This conversation has an attached PDF. "
+                    "When the user refers to this document, this file, or this PDF, "
+                    "they mean that attachment. Use search_pdf before answering "
+                    "questions about its contents. Cite the returned page numbers."
+                ),
+            })
     effective_think = OLLAMA_THINK if think is None else think
     tools = [
         tool for tool in TOOLS
@@ -212,3 +224,4 @@ def _run_tool_calls(
 
         history.append({"role": "tool", "tool_name": name, "content": result})
         yield {**activity, "status": status}
+

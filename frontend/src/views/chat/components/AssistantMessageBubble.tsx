@@ -3,6 +3,7 @@ import { Button, Spin, Tooltip, Typography } from 'antd';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ChatMessage, StreamToolActivity } from '../../../types/message';
+import { pdfCitationPage, remarkPdfCitations } from '../../../utils/pdf-citations';
 
 const { Text } = Typography;
 
@@ -12,6 +13,7 @@ const toolLabels = new Map([
 	['search_conversations', 'Search conversations'],
 	['get_conversation_messages', 'Read conversation messages'],
 	['search_web', 'Search the web'],
+	['search_pdf', 'Search attached PDF'],
 ]);
 
 type AssistantMessageBubbleProps = {
@@ -22,11 +24,13 @@ type AssistantMessageBubbleProps = {
 	isSpeaking: boolean
 	disableRead: boolean
 	onRead: () => void
+	onOpenPdfPage?: (page: number) => void
+	pdfPageCount?: number
 	isOptimistic?: boolean
 	onRegenerate: (messageId: string) => void
 }
 
-export default function AssistantMessageBubble({ message, toolActivity = [], isRegenerating, disableRegenerate, isSpeaking, disableRead, onRead, isOptimistic = false, onRegenerate }: AssistantMessageBubbleProps) {
+export default function AssistantMessageBubble({ message, toolActivity = [], isRegenerating, disableRegenerate, isSpeaking, disableRead, onRead, onOpenPdfPage, pdfPageCount, isOptimistic = false, onRegenerate }: AssistantMessageBubbleProps) {
 	const executionTime = Number(message.execution_time);
 	const formattedExecutionTime = Number.isFinite(executionTime)
 		? `${executionTime.toFixed(2)} s`
@@ -60,7 +64,23 @@ export default function AssistantMessageBubble({ message, toolActivity = [], isR
 				)}
 				{!isOptimistic && (
 					<div className={`assistant-markdown break-words${toolActivity.length ? ' mt-3' : ''}`}>
-						<ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
+						<ReactMarkdown
+							remarkPlugins={onOpenPdfPage ? [remarkGfm, remarkPdfCitations] : [remarkGfm]}
+							components={{
+								a: ({ node: _node, href, children, ...props }) => {
+									const page = pdfCitationPage(href);
+									if (page === null) return <a href={href} {...props}>{children}</a>;
+									if (!onOpenPdfPage || !pdfPageCount || page > pdfPageCount) return <span>{children}</span>;
+									return (
+										<button type="button" onClick={() => onOpenPdfPage(page)}
+											title={`Open PDF at page ${page}`}
+											className="rounded bg-emerald-500/15 px-1.5 text-sm font-medium text-emerald-600 underline underline-offset-2">
+											{children}
+										</button>
+									);
+								},
+							}}
+						>{message.content}</ReactMarkdown>
 					</div>
 				)}
 			</div>

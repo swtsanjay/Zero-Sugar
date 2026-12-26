@@ -13,7 +13,7 @@ from app.core.exception_handlers import app_error_handler, http_error_handler, u
 from app.core.exceptions import AppError
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
-
+from app.models import pdf_attachment
 
 if engine is not None:
     Base.metadata.create_all(engine)
