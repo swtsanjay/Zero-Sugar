@@ -257,3 +257,61 @@ button, input { font: inherit; }
   .registration-steps .ant-steps-item-icon,
   .registration-steps .ant-steps-item-tail::after { transition: none; }
 }
+
+.voice-recording-bar {
+  --voice-surface: #0f172a;
+  --voice-border: #334155;
+  --voice-wave: #86b5ad;
+  display: flex;
+  align-items: center;
+  gap: clamp(.65rem, 3vw, 1.25rem);
+  min-height: 4.25rem;
+  padding: .5rem .65rem;
+  border: 1px solid var(--voice-border);
+  border-radius: 999px;
+  background: var(--voice-surface);
+  box-shadow: 0 12px 32px rgb(2 6 23 / 16%);
+}
+
+:root[data-theme='light'] .voice-recording-bar {
+  --voice-surface: #fff;
+  --voice-border: #dce7e3;
+  --voice-wave: #548679;
+  box-shadow: 0 10px 32px rgb(15 23 42 / 9%);
+}
+
+.voice-recording-bar .voice-round-button {
+  width: 3rem;
+  min-width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+}
+
+.voice-waveform,
+.voice-recording-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  height: 2.5rem;
+}
+
+.voice-waveform {
+  gap: clamp(1px, .45vw, 4px);
+  overflow: hidden;
+}
+
+.voice-waveform span {
+  flex: 1 1 0;
+  min-width: 1px;
+  max-width: 4px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--voice-wave);
+}
+
+@media (max-width: 480px) {
+  .voice-waveform span:nth-child(even) { display: none; }
+  .voice-recording-bar .voice-round-button { width: 2.6rem; min-width: 2.6rem; height: 2.6rem; }
+}

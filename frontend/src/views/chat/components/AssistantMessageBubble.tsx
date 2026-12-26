@@ -1,4 +1,4 @@
-import { ClockCircleOutlined, NumberOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ClockCircleOutlined, NumberOutlined, ReloadOutlined, SoundOutlined, StopOutlined } from '@ant-design/icons';
 import { Button, Spin, Tooltip, Typography } from 'antd';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -19,11 +19,14 @@ type AssistantMessageBubbleProps = {
 	toolActivity?: StreamToolActivity[]
 	isRegenerating: boolean
 	disableRegenerate: boolean
+	isSpeaking: boolean
+	disableRead: boolean
+	onRead: () => void
 	isOptimistic?: boolean
 	onRegenerate: (messageId: string) => void
 }
 
-export default function AssistantMessageBubble({ message, toolActivity = [], isRegenerating, disableRegenerate, isOptimistic = false, onRegenerate }: AssistantMessageBubbleProps) {
+export default function AssistantMessageBubble({ message, toolActivity = [], isRegenerating, disableRegenerate, isSpeaking, disableRead, onRead, isOptimistic = false, onRegenerate }: AssistantMessageBubbleProps) {
 	const executionTime = Number(message.execution_time);
 	const formattedExecutionTime = Number.isFinite(executionTime)
 		? `${executionTime.toFixed(2)} s`
@@ -71,6 +74,18 @@ export default function AssistantMessageBubble({ message, toolActivity = [], isR
 					<NumberOutlined className="mr-1" />
 					{tokens} tokens
 				</Text>
+				{message.content.trim() && (
+					<Tooltip title={isSpeaking ? 'Stop reading' : 'Read aloud'}>
+						<Button
+							type="text"
+							size="small"
+							disabled={!isSpeaking && (disableRead || message.status === 'streaming')}
+							onClick={onRead}
+							aria-label={isSpeaking ? 'Stop reading' : 'Read aloud'}
+							icon={isSpeaking ? <StopOutlined /> : <SoundOutlined />}
+						/>
+					</Tooltip>
+				)}
 				<Tooltip title="Regenerate response">
 					<Button
 						type="text"

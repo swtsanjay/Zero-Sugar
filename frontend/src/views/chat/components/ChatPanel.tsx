@@ -3,13 +3,13 @@ import { Alert, Button, Layout, Spin, Typography } from 'antd';
 import { useLayoutEffect, useRef } from 'react';
 import type { ChatMessage, StreamToolActivity } from '../../../types/message';
 import AssistantMessageBubble from './AssistantMessageBubble';
-import MessageComposer from './MessageComposer';
+import MessageComposer, { type VoiceComposerProps } from './MessageComposer';
 import UserMessageBubble from './UserMessageBubble';
 
 const { Content } = Layout;
 const { Title, Text } = Typography;
 
-type ChatPanelProps = {
+type ChatPanelProps = VoiceComposerProps & {
 	conversationId: string | null
 	messages: ChatMessage[]
 	toolActivity: Record<string, StreamToolActivity[]>
@@ -40,6 +40,8 @@ type ChatPanelProps = {
 
 export default function ChatPanel(props: ChatPanelProps) {
 	const { conversationId, messages } = props;
+	const centerVoice = !messages.length && !props.isHistoryLoading && !props.hasHistoryError
+		&& (props.voice.status !== 'idle' || props.voiceDraft);
 	const scrollContainerRef = useRef<HTMLElement>(null);
 	const previousLastMessageIdRef = useRef<string | null>(null);
 	const previousLastContentLengthRef = useRef(0);
@@ -92,17 +94,17 @@ export default function ChatPanel(props: ChatPanelProps) {
 	};
 
 	return (
-		<Content className="chat-content flex h-full min-h-0 flex-col overflow-hidden">
-			<main ref={scrollContainerRef} onScroll={handleScroll} className={`flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-8 sm:px-6 ${messages.length ? '' : 'items-center justify-center text-center'}`}>
+		<Content className={`chat-content flex h-full min-h-0 flex-col ${centerVoice ? 'justify-center overflow-y-auto' : 'overflow-hidden'}`}>
+			<main ref={scrollContainerRef} onScroll={handleScroll} className={`flex min-h-0 flex-col px-4 sm:px-6 ${centerVoice ? 'shrink-0 items-center pt-5 text-center' : 'flex-1 overflow-y-auto py-8'} ${messages.length ? '' : 'items-center justify-center text-center'}`}>
 				{props.isHistoryLoading && conversationId && messages.length === 0 ? (
 					<div className="grid flex-1 place-items-center"><Spin /></div>
 				) : props.hasHistoryError && conversationId ? (
 					<Alert type="error" showIcon message="Couldn't load this conversation" action={<Button size="small" onClick={props.onRetryHistory}>Retry</Button>} />
 				) : messages.length === 0 ? (
 					<>
-						<div className="mb-5 rounded-2xl bg-emerald-500/10 p-4 text-3xl text-emerald-400"><MessageOutlined /></div>
+						{!centerVoice && <div className="mb-5 rounded-2xl bg-emerald-500/10 p-4 text-3xl text-emerald-400"><MessageOutlined /></div>}
 						<Title level={2}>How can I help you today?</Title>
-						<Text type="secondary" className="max-w-lg">Send your first message to begin a conversation.</Text>
+						{!centerVoice && <Text type="secondary" className="max-w-lg">Send your first message to begin a conversation.</Text>}
 					</>
 				) : (
 					<div className="mx-auto flex w-full max-w-3xl flex-col gap-4" data-conversation-id={conversationId ?? undefined}>
@@ -114,6 +116,12 @@ export default function ChatPanel(props: ChatPanelProps) {
 								key={message.id}
 								message={message}
 								toolActivity={props.toolActivity[message.id]}
+								isSpeaking={props.spokenReply.speakingMessageId === message.id}
+								disableRead={props.voice.status !== 'idle'}
+								onRead={() => {
+									if (props.spokenReply.speakingMessageId === message.id) props.spokenReply.stop();
+									else props.spokenReply.speak(message);
+								}}
 								isRegenerating={props.regeneratingMessageId === message.id}
 								disableRegenerate={props.regeneratingMessageId !== null || props.isSending}
 								isOptimistic={message.id.startsWith('optimistic-assistant-') || (message.status === 'streaming' && !message.content)}
@@ -125,6 +133,9 @@ export default function ChatPanel(props: ChatPanelProps) {
 			</main>
 
 			<MessageComposer
+				voice={props.voice}
+				voiceDraft={props.voiceDraft}
+				spokenReply={props.spokenReply}
 				think={props.think}
 				isThinkLoading={props.isThinkLoading}
 				onThinkChange={props.onThinkChange}

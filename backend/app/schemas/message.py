@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, StrictBool, field_validator
 from app.schemas.conversation import PaginationResponse
 
 class MessageCreate(BaseModel):
-    content: str = Field(min_length=1, max_length=500)
+    content: str = Field(min_length=1)
     model: str = Field(min_length=1, max_length=100)
     think: Optional[StrictBool] = None
 

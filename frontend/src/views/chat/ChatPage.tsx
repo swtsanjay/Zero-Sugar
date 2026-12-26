@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMessageListData, useStreamMessage, useStreamRegenerateMessage } from '../../hooks/api/useMessage';
 import { useAvailableModels, useChatSettings } from '../../hooks/api/usePublic';
+import { useSpokenReply } from '../../hooks/useSpokenReply';
+import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
 import type { ChatMessage, StreamToolActivity } from '../../types/message';
 import ChatPanel from './components/ChatPanel';
 import ConversationSidebar from './components/ConversationSidebar';
@@ -22,7 +24,17 @@ export default function ChatPage() {
 	const [sendError, setSendError] = useState<string | null>(null);
 	const [regeneratingMessageId, setRegeneratingMessageId] = useState<string | null>(null);
 	const optimisticMessageIds = useRef<{ userId: string; assistantId: string } | null>(null);
-	const pendingStreamRef = useRef<{ content: string; started: boolean } | null>(null);
+	const pendingStreamRef = useRef<{ content: string; started: boolean; readReply: boolean } | null>(null);
+	const [voiceDraft, setVoiceDraft] = useState(false);
+	const spokenReply = useSpokenReply(conversationId);
+	const voice = useVoiceRecorder(conversationId, (text) => {
+		setContent((draft) => [draft.trim(), text].filter(Boolean).join(' '));
+		setVoiceDraft(true);
+	});
+
+	useEffect(() => {
+		setVoiceDraft(false);
+	}, [conversationId]);
 
 	useEffect(() => {
 		const models = availableModels.data ?? [];
@@ -71,6 +83,11 @@ export default function ChatPage() {
 			)));
 		},
 		onSuccess: (response) => {
+			if (pendingStreamRef.current?.readReply &&
+				(conversationId === response.assistant_message.conversation_id ||
+					(!conversationId && response.conversation))) {
+				spokenReply.speak(response.assistant_message);
+			}
 			setMessages((current) => current.map((message) => {
 				if (message.id === response.user_message.id) return response.user_message;
 				if (message.id === response.assistant_message.id) return response.assistant_message;
@@ -88,7 +105,10 @@ export default function ChatPage() {
 				setMessages((current) => current.filter((message) => (
 					message.id !== optimisticIds?.userId && message.id !== optimisticIds?.assistantId
 				)));
-				if (pendingStream) setContent(pendingStream.content);
+				if (pendingStream) {
+					setContent(pendingStream.content);
+					setVoiceDraft(pendingStream.readReply);
+				}
 			} else {
 				setMessages((current) => current.map((message) => (
 					message.role === 'assistant' && message.status === 'streaming'
@@ -109,7 +129,10 @@ export default function ChatPage() {
 				setMessages((current) => current.filter((message) => (
 					message.id !== optimisticIds?.userId && message.id !== optimisticIds?.assistantId
 				)));
-				if (pendingStream) setContent(pendingStream.content);
+				if (pendingStream) {
+					setContent(pendingStream.content);
+					setVoiceDraft(pendingStream.readReply);
+				}
 			} else {
 				setMessages((current) => current.map((message) => (
 					message.role === 'assistant' && message.status === 'streaming'
@@ -176,7 +199,10 @@ export default function ChatPage() {
 	const submitMessage = () => {
 		const trimmedContent = content.trim();
 
-		if (!trimmedContent || !selectedModel || streamedMessage.isStreaming || streamedRegeneration.isStreaming) return;
+		if (!trimmedContent || !selectedModel || voice.status !== 'idle'
+			|| streamedMessage.isStreaming || streamedRegeneration.isStreaming) return;
+
+		spokenReply.stop();
 
 		const now = new Date().toISOString();
 		const optimisticUserId = `optimistic-user-${crypto.randomUUID()}`;
@@ -219,7 +245,8 @@ export default function ChatPage() {
 		setContent('');
 		setSendError(null);
 
-		pendingStreamRef.current = { content: trimmedContent, started: false };
+		pendingStreamRef.current = { content: trimmedContent, started: false, readReply: voiceDraft };
+		setVoiceDraft(false);
 		void streamedMessage.start({
 			conversationId,
 			content: trimmedContent,
@@ -244,6 +271,7 @@ export default function ChatPage() {
 	const startNewChat = () => {
 		setMessages([]);
 		setContent('');
+		setVoiceDraft(false);
 		setSendError(null);
 		navigate('/chat');
 	};
@@ -260,6 +288,9 @@ export default function ChatPage() {
 				messages={messages}
 				toolActivity={toolActivity}
 				content={content}
+				voice={voice}
+				voiceDraft={voiceDraft}
+				spokenReply={spokenReply}
 				model={selectedModel}
 				think={thinkOverride ?? chatSettings.data?.think ?? null}
 				isThinkLoading={chatSettings.isPending}
@@ -274,7 +305,10 @@ export default function ChatPage() {
 				hasOlderMessages={Boolean(messageHistory.hasNextPage)}
 				hasHistoryError={messageHistory.isError}
 				sendError={sendError}
-				onContentChange={setContent}
+				onContentChange={(value) => {
+					setContent(value);
+					if (!value.trim()) setVoiceDraft(false);
+				}}
 				onModelChange={setSelectedModel}
 				onSend={submitMessage}
 				onStop={stopGeneration}
