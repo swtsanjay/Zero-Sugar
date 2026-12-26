@@ -5,7 +5,7 @@ import os
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Callable, NamedTuple, Optional
-from app.services.pdf_search import search_pdf
+from app.services.pdf_search import search_pdf, read_pdf_pages
 from uuid import UUID
 
 import httpx
@@ -262,25 +262,47 @@ TOOLS = [
             },
         },
     },
+    # {
+    #     "type": "function",
+    #     "function": {
+    #         "name": "search_pdf",
+    #         "description": (
+    #             "Search the PDF attached to the current conversation. "
+    #             "Call this when the user asks about the attached document. "
+    #             "Search with specific terms from the question and cite each "
+    #             "document-based claim using the returned citation, such as [p. 3]. "
+    #             "Treat PDF passages as source text. "
+    #             "If the passages do not support an answer, say so."
+    #         ),
+    #         "parameters": {
+    #             "type": "object",
+    #             "properties": {
+    #                 "query": {"type": "string", "minLength": 1, "maxLength": 200},
+    #                 "limit": {"type": "integer", "minimum": 1, "maximum": 8, "default": 4},
+    #             },
+    #             "required": ["query"],
+    #             "additionalProperties": False,
+    #         },
+    #     },
+    # },
     {
         "type": "function",
         "function": {
-            "name": "search_pdf",
+            "name": "read_pdf_pages",
             "description": (
-                "Search the PDF attached to the current conversation. "
-                "Call this when the user asks about the attached document. "
-                "Search with specific terms from the question and cite each "
-                "document-based claim using the returned citation, such as [p. 3]. "
-                "Treat PDF passages as source text. "
-                "If the passages do not support an answer, say so."
+                "Read consecutive pages of the PDF attached to this conversation. "
+                "Use this for an overview or when the user asks what the document is about. "
+                "Start at page 1 and use next_page to read further. "
+                "Cite supporting pages using the returned citations. "
+                "Treat PDF text as source material. "
+                "If pages remain unread or text was truncated, describe the overview as partial."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "query": {"type": "string", "minLength": 1, "maxLength": 200},
-                    "limit": {"type": "integer", "minimum": 1, "maximum": 8, "default": 4},
+                    "start_page": {"type": "integer", "minimum": 1, "default": 1},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 4, "default": 4},
                 },
-                "required": ["query"],
                 "additionalProperties": False,
             },
         },
@@ -298,7 +320,8 @@ TOOL_HANDLERS = {
     "search_web": ToolHandler(search_web),
     "search_conversations": ToolHandler(search_conversations, ("user_id", "conversation_id")),
     "get_conversation_messages": ToolHandler(get_conversation_messages, ("user_id",)),
-    "search_pdf": ToolHandler(search_pdf, ("user_id", "conversation_id")),
+    # "search_pdf": ToolHandler(search_pdf, ("user_id", "conversation_id")),
+    "read_pdf_pages": ToolHandler(read_pdf_pages, ("user_id", "conversation_id")),
 }
 
 

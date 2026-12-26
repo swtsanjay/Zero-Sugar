@@ -100,7 +100,7 @@ def stream_chat(
                 "content": (
                     "This conversation has an attached PDF. "
                     "When the user refers to this document, this file, or this PDF, "
-                    "they mean that attachment. Use search_pdf before answering "
+                    "they mean that attachment. Use read_pdf_pages or search_pdf before answering "
                     "questions about its contents. Cite the returned page numbers."
                 ),
             })

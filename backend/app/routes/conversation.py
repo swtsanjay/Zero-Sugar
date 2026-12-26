@@ -31,6 +31,10 @@ from app.services.conversation import (
     list_conversations,
     update_conversation_title,
 )
+import httpx
+
+from app.models.pdf_passage import PdfPassage
+from app.services.pdf_indexing import build_pdf_passages
 
 
 CurrentUserId = Annotated[UUID, Depends(verify_token)]
@@ -129,6 +133,13 @@ def upload_pdf(
     if not any(page["text"] for page in pages):
         raise HTTPException(422, "No readable text was found in this PDF.")
 
+    try:
+        passage_rows = build_pdf_passages(conversation_id, filename, pages)
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
+        raise HTTPException(
+            503, "Could not index this PDF. Check that Ollama is running and retry."
+        ) from error
+
     statement = (
         insert(PdfAttachment)
         .values(
@@ -140,8 +151,15 @@ def upload_pdf(
         .on_conflict_do_nothing(index_elements=[PdfAttachment.conversation_id])
         .returning(PdfAttachment.conversation_id)
     )
+    # with transaction_scope() as connection:
+    #     saved_id = connection.execute(statement).scalar_one_or_none()
+
     with transaction_scope() as connection:
         saved_id = connection.execute(statement).scalar_one_or_none()
+        if saved_id is None:
+            raise ConflictError("This conversation already has a PDF.")
+
+        connection.execute(insert(PdfPassage), passage_rows)
 
     if saved_id is None:
         raise ConflictError("This conversation already has a PDF.")
