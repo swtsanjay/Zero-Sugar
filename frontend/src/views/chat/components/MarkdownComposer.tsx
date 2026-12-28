@@ -7,16 +7,17 @@ import StarterKit from '@tiptap/starter-kit';
 import { Button, Tooltip } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
-export default function MarkdownComposer({ value, disabled, focusDraft, onChange, onSend, children }: {
+export default function MarkdownComposer({ value, disabled, focusDraft, onChange, onSend, onImageFile, children }: {
 	value: string
 	disabled: boolean
 	focusDraft: boolean
 	onChange: (value: string) => void
 	onSend: () => void
+	onImageFile?: (file: File) => void
 	children: ReactNode
 }) {
-	const callbacks = useRef({ onChange, onSend, disabled });
-	callbacks.current = { onChange, onSend, disabled };
+	const callbacks = useRef({ onChange, onSend, onImageFile, disabled });
+	callbacks.current = { onChange, onSend, onImageFile, disabled };
 	const [expanded, setExpanded] = useState(false);
 	const editor = useEditor({
 		extensions: [
@@ -28,6 +29,15 @@ export default function MarkdownComposer({ value, disabled, focusDraft, onChange
 		editable: !disabled,
 		editorProps: {
 			attributes: { 'aria-label': 'Message', 'aria-multiline': 'true', role: 'textbox' },
+			handlePaste(_view, event) {
+				const { onImageFile, disabled } = callbacks.current;
+				if (!onImageFile || disabled || !event.clipboardData) return false;
+				const image = Array.from(event.clipboardData.files).find((file) => file.type.startsWith('image/'));
+				if (!image) return false;
+				event.preventDefault();
+				onImageFile(image);
+				return true;
+			},
 			handleKeyDown(view, event) {
 				if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229
 					|| callbacks.current.disabled) return false;

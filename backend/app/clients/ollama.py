@@ -4,6 +4,7 @@ import httpx
 import time
 from collections.abc import Generator, Iterator
 from typing import Optional, TypedDict
+from typing_extensions import NotRequired
 from uuid import UUID, uuid4
 from app.services.pdf_search import has_attached_pdf
 
@@ -17,6 +18,7 @@ OLLAMA_THINK = {"true": True, "false": False}.get(os.getenv("OLLAMA_THINK", "").
 class OllamaMessage(TypedDict):
     role: str
     content: str
+    images: NotRequired[list[str]]
 
 
 class OllamaChatResult(TypedDict):

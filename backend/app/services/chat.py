@@ -12,8 +12,10 @@ from app.repository.conversation import get_by_id as get_conversation_by_id
 from app.repository.message import change as change_message
 from app.repository.message import create as create_message
 from app.repository.message import get as get_messages, get_by_id
-from app.clients.ollama import generate_chat, stream_chat
+from app.clients.ollama import OllamaMessage, generate_chat, stream_chat
 from app.core.db import transaction_scope
+from base64 import b64encode
+from app.repository.image import attach_image_to_message
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +36,14 @@ def create_tool_activity_event(message_id: UUID, chunk: dict) -> str:
         "name": chunk["name"],
         "status": chunk["status"],
     })
+
+def ollama_user_message(content: str, image_bytes: Optional[bytes]) -> OllamaMessage:
+    message: OllamaMessage = {"role": "user", "content": content}
+
+    if image_bytes is not None:
+        message["images"] = [b64encode(image_bytes).decode("ascii")]
+
+    return message
 
 
 def start_conversation(
@@ -125,8 +135,10 @@ def stream_start_conversation(
     content: str,
     model: str,
     think: Optional[bool] = None,
+    image_id: Optional[UUID] = None,
 ) -> Iterator[str]:
     initial_title = " ".join(content.split())[:80] or "New conversation"
+    image_bytes = None
     with transaction_scope() as connection:
         conversation = create_conversation(
             user_id=user_id,
@@ -143,6 +155,13 @@ def stream_start_conversation(
             status="completed",
             connection=connection,
         )
+        if image_id is not None:
+            image_bytes = attach_image_to_message(
+                image_id=image_id,
+                user_id=user_id,
+                message_id=user_message["id"],
+                connection=connection,
+            )
         assistant_message = create_message(
             conversation_id=conversation["id"],
             role="assistant",
@@ -167,7 +186,7 @@ def stream_start_conversation(
     try:
         for chunk in stream_chat(
             model=model,
-            messages=[{"role": "user", "content": content}],
+            messages=[ollama_user_message(content, image_bytes)],
             user_id=user_id,
             conversation_id=conversation["id"],
             think=think,
@@ -409,18 +428,17 @@ def stream_message(
     model: str,
     user_id: UUID,
     think: Optional[bool] = None,
+    image_id: Optional[UUID] = None,
 ) -> Iterator[str]:
     old_messages = get_messages(conversation_id=conversation_id, page=1, limit=20)["items"]
-
-    ollama_messages = [
+    image_bytes = None
+    ollama_messages: list[OllamaMessage] = [
         {
             "role": message["role"],
             "content": message["content"],
         }
         for message in reversed(old_messages)
     ]
-
-    ollama_messages.append({ "role": "user", "content": content })
 
     with transaction_scope() as connection:
         user_message = create_message(
@@ -432,6 +450,13 @@ def stream_message(
             status="completed",
             connection=connection,
         )
+        if image_id is not None:
+            image_bytes = attach_image_to_message(
+                image_id=image_id,
+                user_id=user_id,
+                message_id=user_message["id"],
+                connection=connection,
+            )
 
         assistant_message = create_message(
             conversation_id=conversation_id,
@@ -442,6 +467,8 @@ def stream_message(
             status="streaming",
             connection=connection,
         )
+
+    ollama_messages.append(ollama_user_message(content, image_bytes))
 
     yield create_sse_event(
         event="start",

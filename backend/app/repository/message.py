@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.models.message import MessageTable
 from app.models.conversation import ConversationTable
 from app.core.db import paginate, transaction_scope
+from app.models.image_attachment import ImageAttachment
 
 
 def create(
@@ -107,7 +108,12 @@ def get_by_id(message_id: UUID = None, connection: Optional[Connection] = None):
 def get(conversation_id: UUID = None, page: int = 1, limit: int = 20, all: bool = False, connection: Optional[Connection] = None):
     try:
         query = (
-            select(MessageTable)
+            select(MessageTable, ImageAttachment.id.label("image_id"))
+            .select_from(MessageTable)
+            .outerjoin(
+                ImageAttachment,
+                ImageAttachment.message_id == MessageTable.id,
+            )
             .where(MessageTable.deleted_at.is_(None))
             .order_by(MessageTable.sequence_number.desc())
         )

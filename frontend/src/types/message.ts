@@ -20,6 +20,7 @@ export type ChatMessage = {
 	id: string
 	conversation_id: string
 	role: 'system' | 'user' | 'assistant'
+	image_id?: string | null
 	content: string
 	sequence_number: number
 	execution_time: number
@@ -37,6 +38,7 @@ export type CreateMessageResponse = {
 }
 
 export type StreamMessageInput = {
+	imageId?: string
 	conversationId?: string | null
 	content: string
 	model: string

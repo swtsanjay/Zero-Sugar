@@ -13,6 +13,7 @@ from app.core.exception_handlers import app_error_handler, http_error_handler, u
 from app.core.exceptions import AppError
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from app.routes.image import router as image_router
 
 if engine is not None:
     Base.metadata.create_all(engine)
@@ -58,6 +59,7 @@ app.include_router(user_router)
 app.include_router(conversation_router)
 app.include_router(public_router)
 app.include_router(voice_router)
+app.include_router(image_router)
 
 @app.get("/")
 def home():

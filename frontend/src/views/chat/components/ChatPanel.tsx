@@ -4,14 +4,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConversationPdf } from '../../../hooks/api/useConversationPdf';
 import type { ChatMessage, StreamToolActivity } from '../../../types/message';
 import AssistantMessageBubble from './AssistantMessageBubble';
-import MessageComposer, { type VoiceComposerProps } from './MessageComposer';
+import MessageComposer, { type ImageComposerProps, type VoiceComposerProps } from './MessageComposer';
 import PdfViewer from './PdfViewer';
 import UserMessageBubble from './UserMessageBubble';
 
 const { Content } = Layout;
 const { Title, Text } = Typography;
 
-type ChatPanelProps = VoiceComposerProps & {
+type ChatPanelProps = VoiceComposerProps & ImageComposerProps & {
+	sentImages: Record<string, string>
 	conversationId: string | null
 	messages: ChatMessage[]
 	toolActivity: Record<string, StreamToolActivity[]>
@@ -125,7 +126,8 @@ export default function ChatPanel(props: ChatPanelProps) {
 					<div className="mx-auto flex w-full max-w-3xl flex-col gap-4" data-conversation-id={conversationId ?? undefined}>
 						{props.isLoadingOlder ? <div className="flex justify-center py-2"><Spin size="small" /></div> : null}
 						{messages.map((message) => message.role === 'user' ? (
-							<UserMessageBubble key={message.id} message={message} />
+							<UserMessageBubble key={message.id} message={message}
+								imageId={message.image_id ?? props.sentImages[message.id]} />
 						) : (
 							<AssistantMessageBubble
 								key={message.id}
@@ -152,6 +154,7 @@ export default function ChatPanel(props: ChatPanelProps) {
 			<MessageComposer
 				conversationId={conversationId}
 				pdf={pdf}
+				image={props.image}
 				onOpenPdf={() => openPdf()}
 				voice={props.voice}
 				voiceDraft={props.voiceDraft}

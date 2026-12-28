@@ -9,6 +9,8 @@ from app.core.responses import ApiResponse, success_response
 from fastapi.responses import StreamingResponse
 from typing import Annotated
 from uuid import UUID
+from fastapi import HTTPException
+from app.repository.image import require_pending_image
 
 router = APIRouter(
     prefix="/message",
@@ -18,6 +20,13 @@ router = APIRouter(
 
 CurrentUserId = Annotated[UUID, Depends(verify_token)]
 
+def validate_message_image(data: MessageCreate, user_id: UUID) -> None:
+    if data.image_id is None:
+        return
+    if data.model != "qwen3.6:27b-coding":
+        raise HTTPException(422, "Select qwen3.6:27b-coding to send an image.")
+    require_pending_image(data.image_id, user_id)
+
 
 def require_conversation_owner(conversation_id: UUID, user_id: UUID) -> None:
     if get_conversation(conversation_id, user_id=user_id) is None:
@@ -26,14 +35,22 @@ def require_conversation_owner(conversation_id: UUID, user_id: UUID) -> None:
 
 @router.post('/start-conversation', status_code=201)
 def create_message(data: MessageCreate, user_id: CurrentUserId):
+    validate_message_image(data, user_id)
     return StreamingResponse(
-        stream_start_conversation(user_id=user_id, content=data.content, model=data.model, think=data.think),
+        stream_start_conversation(
+            user_id=user_id,
+            content=data.content,
+            model=data.model,
+            think=data.think,
+            image_id=data.image_id,
+        ),
         media_type="text/event-stream",
     )
 
 @router.post('/{conversation_id}', response_model=NextMessageResponse, status_code=201)
 def create_next_message(conversation_id: UUID, data: MessageCreate, user_id: CurrentUserId):
     require_conversation_owner(conversation_id, user_id)
+    validate_message_image(data, user_id)
     return StreamingResponse(
         stream_message(
             conversation_id=conversation_id,
@@ -41,6 +58,7 @@ def create_next_message(conversation_id: UUID, data: MessageCreate, user_id: Cur
             model=data.model,
             user_id=user_id,
             think=data.think,
+            image_id=data.image_id,
         ),
         media_type="text/event-stream",
     )

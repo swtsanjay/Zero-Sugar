@@ -9,6 +9,7 @@ class MessageCreate(BaseModel):
     content: str = Field(min_length=1)
     model: str = Field(min_length=1, max_length=100)
     think: Optional[StrictBool] = None
+    image_id: Optional[UUID] = None
 
     @field_validator("content", mode="before")
     @classmethod
@@ -38,6 +39,7 @@ class Message(BaseModel):
     status: str
     model: Optional[str] = None
     tokens: Optional[int] = None
+    image_id: Optional[UUID] = None
     created_at: datetime
     updated_at: datetime
 

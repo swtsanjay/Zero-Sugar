@@ -1,9 +1,11 @@
-import { ArrowUpOutlined, AudioOutlined, FilePdfOutlined, PaperClipOutlined, RobotOutlined, SendOutlined, StopOutlined } from '@ant-design/icons';
+import { ArrowUpOutlined, AudioOutlined, CloseOutlined, FilePdfOutlined, PaperClipOutlined, PictureOutlined, RobotOutlined, SendOutlined, StopOutlined } from '@ant-design/icons';
 import { Alert, Button, Progress, Select, Space, Spin, Switch, Tooltip, Typography } from 'antd';
 import { useRef } from 'react';
 import type { useConversationPdf } from '../../../hooks/api/useConversationPdf';
 import type { useVoiceRecorder, VoiceLanguage } from '../../../hooks/useVoiceRecorder';
 import type { useSpokenReply } from '../../../hooks/useSpokenReply';
+import { IMAGE_ACCEPT, IMAGE_CHAT_MODEL } from '../../../api/image.api';
+import type { useImageDraft } from '../../../hooks/useImageDraft';
 import MarkdownComposer from './MarkdownComposer';
 import VoiceRecordingBar from './VoiceRecordingBar';
 
@@ -15,7 +17,11 @@ export type VoiceComposerProps = {
 	spokenReply: ReturnType<typeof useSpokenReply>
 }
 
-type MessageComposerProps = VoiceComposerProps & {
+export type ImageComposerProps = {
+	image: ReturnType<typeof useImageDraft>
+}
+
+type MessageComposerProps = VoiceComposerProps & ImageComposerProps & {
 	conversationId: string | null
 	pdf: ReturnType<typeof useConversationPdf>
 	onOpenPdf: () => void
@@ -36,8 +42,12 @@ type MessageComposerProps = VoiceComposerProps & {
 	onDismissError: () => void
 }
 
-export default function MessageComposer({ conversationId, pdf, onOpenPdf, value, isSending, error, model, think, isThinkLoading, onThinkChange, models, isModelsLoading, hasModelsError, onChange, onModelChange, onSend, onStop, onDismissError, voice, voiceDraft, spokenReply }: MessageComposerProps) {
+export default function MessageComposer({ conversationId, pdf, image, onOpenPdf, value, isSending, error, model, think, isThinkLoading, onThinkChange, models, isModelsLoading, hasModelsError, onChange, onModelChange, onSend, onStop, onDismissError, voice, voiceDraft, spokenReply }: MessageComposerProps) {
 	const isVoiceBusy = voice.status !== 'idle';
+	const imageInput = useRef<HTMLInputElement>(null);
+	const draft = image.draft;
+	const needsVisionModel = Boolean(draft) && model !== IMAGE_CHAT_MODEL;
+	const imageBlocksSend = Boolean(draft && (!draft.id || needsVisionModel));
 	const pdfInput = useRef<HTMLInputElement>(null);
 	const attachment = pdf.attachment.data;
 	const attachHint = !conversationId ? 'Send a message to start a conversation before attaching a PDF'
@@ -86,6 +96,35 @@ export default function MessageComposer({ conversationId, pdf, onOpenPdf, value,
 					) : <Spin size="small" className="mt-2" />}
 				</div>
 			)}
+			{image.error && <Alert className="mb-3" type="error" showIcon message={image.error} closable onClose={image.dismissError} />}
+			{draft && (
+				<div className="mb-2 flex max-w-md items-center gap-3 rounded-lg border border-current/15 p-2">
+					<img src={draft.preview} alt="Image preview" className="h-14 w-14 shrink-0 rounded-md object-cover" />
+					<div className="min-w-0 flex-1">
+						<Text className="block truncate" title={draft.filename}>{draft.filename}</Text>
+						{!draft.id && (
+							<div role="status">
+								<Text type="secondary">{draft.percent === 100 ? 'Preparing image…' : 'Uploading image…'}</Text>
+								{draft.percent !== null && draft.percent < 100 && <Progress percent={draft.percent} size="small" />}
+							</div>
+						)}
+						{needsVisionModel && (
+							models.includes(IMAGE_CHAT_MODEL)
+								? <Button type="link" size="small" className="!px-0" disabled={isSending}
+									onClick={() => onModelChange(IMAGE_CHAT_MODEL)}>Switch to {IMAGE_CHAT_MODEL}</Button>
+								: <Text type="secondary">Images require {IMAGE_CHAT_MODEL}.</Text>
+						)}
+					</div>
+					<Button type="text" aria-label="Remove image" title="Remove image" icon={<CloseOutlined />}
+						disabled={isSending} onClick={image.remove} />
+				</div>
+			)}
+			<input ref={imageInput} type="file" accept={IMAGE_ACCEPT} hidden
+				onChange={(event) => {
+					const file = event.currentTarget.files?.[0];
+					event.currentTarget.value = '';
+					if (file) void image.selectFile(file);
+				}} />
 			<input ref={pdfInput} type="file" accept=".pdf,application/pdf" hidden
 				onChange={(event) => {
 					const file = event.currentTarget.files?.[0];
@@ -128,11 +167,17 @@ export default function MessageComposer({ conversationId, pdf, onOpenPdf, value,
 			</div>}
 			{isVoiceBusy ? <VoiceRecordingBar voice={voice} /> : (
 				<MarkdownComposer value={value} disabled={isSending || !model} focusDraft={voiceDraft}
-					onChange={onChange} onSend={onSend}>
+					onChange={onChange} onSend={onSend} onImageFile={image.selectFile}>
 					{isSending ? (
 							<Button danger type="primary" shape="circle" aria-label="Stop generating" onClick={onStop} icon={<StopOutlined />} />
 						) : (
 							<Space size={4}>
+								<Tooltip title="Attach an image">
+									<span>
+										<Button type="text" shape="circle" aria-label="Attach an image" icon={<PictureOutlined />}
+											disabled={Boolean(draft)} onClick={() => imageInput.current?.click()} />
+									</span>
+								</Tooltip>
 								<Tooltip title={attachHint}>
 									<span>
 										<Button type="text" shape="circle" aria-label="Attach a PDF" icon={<PaperClipOutlined />}
@@ -150,7 +195,7 @@ export default function MessageComposer({ conversationId, pdf, onOpenPdf, value,
 										void voice.start();
 									}}
 								/>
-								<Button type="primary" shape="circle" aria-label="Send message" disabled={!value.trim() || !model} onClick={onSend} icon={voiceDraft ? <ArrowUpOutlined /> : <SendOutlined />} />
+								<Button type="primary" shape="circle" aria-label="Send message" disabled={!value.trim() || !model || imageBlocksSend} onClick={onSend} icon={voiceDraft ? <ArrowUpOutlined /> : <SendOutlined />} />
 							</Space>
 						)}
 				</MarkdownComposer>

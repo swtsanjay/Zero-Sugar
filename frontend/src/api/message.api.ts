@@ -129,7 +129,7 @@ export function streamMessage(
 
 	return consumeMessageStream<StreamMessageStart, StreamMessageDone>(
 		endpoint,
-		{ content: input.content, model: input.model, think: input.think },
+		{ content: input.content, model: input.model, think: input.think, image_id: input.imageId },
 		handlers,
 		signal,
 	);

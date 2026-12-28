@@ -9,10 +9,15 @@ import type { ChatMessage, StreamToolActivity } from '../../types/message';
 import ChatPanel from './components/ChatPanel';
 import ConversationSidebar from './components/ConversationSidebar';
 
+import { IMAGE_CHAT_MODEL } from '../../api/image.api';
+import { useImageDraft } from '../../hooks/useImageDraft';
+
 export default function ChatPage() {
 	const navigate = useNavigate();
 	const { conversationId: routeConversationId } = useParams<{ conversationId: string }>();
 	const conversationId = routeConversationId ?? null;
+	const image = useImageDraft(conversationId);
+	const [sentImages, setSentImages] = useState<Record<string, string>>({});
 	const messageHistory = useMessageListData(conversationId);
 	const availableModels = useAvailableModels();
 	const chatSettings = useChatSettings();
@@ -24,7 +29,7 @@ export default function ChatPage() {
 	const [sendError, setSendError] = useState<string | null>(null);
 	const [regeneratingMessageId, setRegeneratingMessageId] = useState<string | null>(null);
 	const optimisticMessageIds = useRef<{ userId: string; assistantId: string } | null>(null);
-	const pendingStreamRef = useRef<{ content: string; started: boolean; readReply: boolean } | null>(null);
+	const pendingStreamRef = useRef<{ content: string; started: boolean; readReply: boolean; imageId?: string } | null>(null);
 	const [voiceDraft, setVoiceDraft] = useState(false);
 	const spokenReply = useSpokenReply(conversationId);
 	const voice = useVoiceRecorder(conversationId, (text) => {
@@ -62,7 +67,13 @@ export default function ChatPage() {
 		onToolActivity: updateToolActivity,
 		onStart: (response) => {
 			const optimisticIds = optimisticMessageIds.current;
-			if (pendingStreamRef.current) pendingStreamRef.current.started = true;
+			const pending = pendingStreamRef.current;
+			if (pending) pending.started = true;
+			const imageId = pending?.imageId;
+			if (imageId) {
+				setSentImages((current) => ({ ...current, [response.user_message.id]: imageId }));
+				if (image.draft?.id === imageId) image.remove();
+			}
 
 			setMessages((current) => [
 				...current.filter((message) => (
@@ -198,6 +209,8 @@ export default function ChatPage() {
 
 	const submitMessage = () => {
 		const trimmedContent = content.trim();
+		const imageId = image.draft?.id;
+		if (image.draft && (!imageId || selectedModel !== IMAGE_CHAT_MODEL)) return;
 
 		if (!trimmedContent || !selectedModel || voice.status !== 'idle'
 			|| streamedMessage.isStreaming || streamedRegeneration.isStreaming) return;
@@ -219,6 +232,7 @@ export default function ChatPage() {
 				id: optimisticUserId,
 				conversation_id: conversationId ?? '',
 				role: 'user',
+				image_id: imageId,
 				content: trimmedContent,
 				sequence_number: nextSequenceNumber,
 				execution_time: 0,
@@ -245,11 +259,12 @@ export default function ChatPage() {
 		setContent('');
 		setSendError(null);
 
-		pendingStreamRef.current = { content: trimmedContent, started: false, readReply: voiceDraft };
+		pendingStreamRef.current = { content: trimmedContent, started: false, readReply: voiceDraft, imageId };
 		setVoiceDraft(false);
 		void streamedMessage.start({
 			conversationId,
 			content: trimmedContent,
+			imageId,
 			model: selectedModel,
 			think: thinkOverride,
 		});
@@ -269,6 +284,7 @@ export default function ChatPage() {
 	};
 
 	const startNewChat = () => {
+		image.remove();
 		setMessages([]);
 		setContent('');
 		setVoiceDraft(false);
@@ -286,6 +302,8 @@ export default function ChatPage() {
 			<ChatPanel
 				conversationId={conversationId}
 				messages={messages}
+				image={image}
+				sentImages={sentImages}
 				toolActivity={toolActivity}
 				content={content}
 				voice={voice}
