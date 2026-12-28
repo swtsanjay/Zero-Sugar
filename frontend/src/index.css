@@ -315,3 +315,61 @@ button, input { font: inherit; }
   .voice-waveform span:nth-child(even) { display: none; }
   .voice-recording-bar .voice-round-button { width: 2.6rem; min-width: 2.6rem; height: 2.6rem; }
 }
+
+.draft-editor {
+  border: 1px solid #334155;
+  border-radius: 1.25rem;
+  background: #0f172a;
+  overflow: hidden;
+}
+
+.draft-editor:focus-within {
+  border-color: #10b981;
+}
+
+.draft-toolbar {
+  border-top: 1px solid rgb(148 163 184 / 18%);
+}
+
+.draft-writing-area {
+  scrollbar-width: thin;
+}
+
+.draft-rich-text .tiptap {
+  min-height: 3.6rem;
+  padding: .85rem 3rem .75rem 1rem;
+  outline: none;
+}
+
+.draft-rich-text .tiptap > :first-child { margin-top: 0; }
+.draft-rich-text .tiptap > :last-child { margin-bottom: 0; }
+
+.draft-placeholder {
+  position: absolute;
+  inset: .85rem auto auto 1rem;
+  pointer-events: none;
+  color: #94a3b8;
+  line-height: 1.7;
+}
+
+:root[data-theme='light'] .draft-placeholder {
+  color: #64748b;
+}
+
+.user-message-markdown p {
+  white-space: pre-wrap;
+}
+
+:root[data-theme='light'] .draft-editor {
+  border-color: #dbe4e1;
+  background: #fff;
+  box-shadow: 0 5px 18px rgb(15 23 42 / 5%);
+}
+
+:root[data-theme='light'] .draft-editor:focus-within {
+  border-color: #059669;
+}
+
+.user-message-markdown a {
+  color: inherit !important;
+}

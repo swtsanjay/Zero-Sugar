@@ -1,10 +1,10 @@
 import { ArrowUpOutlined, AudioOutlined, FilePdfOutlined, PaperClipOutlined, RobotOutlined, SendOutlined, StopOutlined } from '@ant-design/icons';
-import { Alert, Button, Input, Progress, Select, Space, Spin, Switch, Tooltip, Typography } from 'antd';
-import type { InputRef } from 'antd';
-import { useEffect, useRef } from 'react';
+import { Alert, Button, Progress, Select, Space, Spin, Switch, Tooltip, Typography } from 'antd';
+import { useRef } from 'react';
 import type { useConversationPdf } from '../../../hooks/api/useConversationPdf';
 import type { useVoiceRecorder, VoiceLanguage } from '../../../hooks/useVoiceRecorder';
 import type { useSpokenReply } from '../../../hooks/useSpokenReply';
+import MarkdownComposer from './MarkdownComposer';
 import VoiceRecordingBar from './VoiceRecordingBar';
 
 const { Text } = Typography;
@@ -38,7 +38,6 @@ type MessageComposerProps = VoiceComposerProps & {
 
 export default function MessageComposer({ conversationId, pdf, onOpenPdf, value, isSending, error, model, think, isThinkLoading, onThinkChange, models, isModelsLoading, hasModelsError, onChange, onModelChange, onSend, onStop, onDismissError, voice, voiceDraft, spokenReply }: MessageComposerProps) {
 	const isVoiceBusy = voice.status !== 'idle';
-	const inputRef = useRef<InputRef>(null);
 	const pdfInput = useRef<HTMLInputElement>(null);
 	const attachment = pdf.attachment.data;
 	const attachHint = !conversationId ? 'Send a message to start a conversation before attaching a PDF'
@@ -49,12 +48,8 @@ export default function MessageComposer({ conversationId, pdf, onOpenPdf, value,
 		requesting: 'Waiting for microphone access…',
 		recording: 'Recording · Stop to review your transcript',
 		transcribing: 'Transcribing locally…',
-		idle: voiceDraft ? 'Review and edit your transcript before sending.' : 'Press Enter to send',
+		idle: voiceDraft ? 'Review and edit your transcript before sending.' : 'Enter to send · Shift+Enter for a new line',
 	}[voice.status];
-
-	useEffect(() => {
-		if (voiceDraft && !isVoiceBusy && !isSending) inputRef.current?.focus({ cursor: 'end' });
-	}, [voiceDraft, isVoiceBusy, isSending]);
 
 	return (
 		<footer className="message-composer z-10 mx-auto w-full max-w-3xl shrink-0 p-4 sm:p-6">
@@ -131,40 +126,35 @@ export default function MessageComposer({ conversationId, pdf, onOpenPdf, value,
 					]}
 				/>
 			</div>}
-			{isVoiceBusy ? <VoiceRecordingBar voice={voice} /> : <Input
-				ref={inputRef}
-				value={value}
-				onChange={(event) => onChange(event.target.value)}
-				onPressEnter={onSend}
-				disabled={isSending || !model}
-				size="large"
-				placeholder="Message Zero Sugar"
-				suffix={isSending ? (
-					<Button danger type="primary" shape="circle" aria-label="Stop generating" onClick={onStop} icon={<StopOutlined />} />
-				) : (
-					<Space size={4}>
-						<Tooltip title={attachHint}>
-							<span>
-								<Button type="text" shape="circle" aria-label="Attach a PDF" icon={<PaperClipOutlined />}
-									disabled={!conversationId || pdf.attachment.isLoading || Boolean(attachment) || pdf.busy}
-									onClick={() => pdfInput.current?.click()} />
-							</span>
-						</Tooltip>
-						<Button
-							type="text" shape="circle"
-							aria-label="Start voice recording"
-							title="Start voice recording"
-							icon={<AudioOutlined />}
-							onClick={() => {
-								spokenReply.stop();
-								void voice.start();
-							}}
-						/>
-						<Button type="primary" shape="circle" aria-label="Send message" disabled={!value.trim() || !model} onClick={onSend} icon={voiceDraft ? <ArrowUpOutlined /> : <SendOutlined />} />
-					</Space>
-				)}
-				className={`!py-3${voiceDraft ? ' !rounded-full !px-4' : ''}`}
-			/>}
+			{isVoiceBusy ? <VoiceRecordingBar voice={voice} /> : (
+				<MarkdownComposer value={value} disabled={isSending || !model} focusDraft={voiceDraft}
+					onChange={onChange} onSend={onSend}>
+					{isSending ? (
+							<Button danger type="primary" shape="circle" aria-label="Stop generating" onClick={onStop} icon={<StopOutlined />} />
+						) : (
+							<Space size={4}>
+								<Tooltip title={attachHint}>
+									<span>
+										<Button type="text" shape="circle" aria-label="Attach a PDF" icon={<PaperClipOutlined />}
+											disabled={!conversationId || pdf.attachment.isLoading || Boolean(attachment) || pdf.busy}
+											onClick={() => pdfInput.current?.click()} />
+									</span>
+								</Tooltip>
+								<Button
+									type="text" shape="circle"
+									aria-label="Start voice recording"
+									title="Start voice recording"
+									icon={<AudioOutlined />}
+									onClick={() => {
+										spokenReply.stop();
+										void voice.start();
+									}}
+								/>
+								<Button type="primary" shape="circle" aria-label="Send message" disabled={!value.trim() || !model} onClick={onSend} icon={voiceDraft ? <ArrowUpOutlined /> : <SendOutlined />} />
+							</Space>
+						)}
+				</MarkdownComposer>
+			)}
 			<Text role="status" type="secondary" className="mt-2 block text-center text-xs">
 				{isSending ? 'Click stop to end generation' : hint}
 			</Text>
