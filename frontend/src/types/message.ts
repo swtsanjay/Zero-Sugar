@@ -86,3 +86,20 @@ export type MessageList = {
 	items: ChatMessage[]
 	pagination: Pagination
 }
+
+export type CommandProposal = {
+	proposal_id: string
+	conversation_id: string
+	command: string
+	directory: string
+}
+
+export type CommandResult = { status: 'cancelled' } | {
+	status: 'completed'
+	stdout: string
+	stderr: string
+	exit_code: number
+	timed_out: boolean
+	recovery?: string
+	truncated: boolean
+}

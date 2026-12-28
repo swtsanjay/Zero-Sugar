@@ -2,7 +2,8 @@ import { MessageOutlined } from '@ant-design/icons';
 import { Alert, Button, Layout, Spin, Typography } from 'antd';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConversationPdf } from '../../../hooks/api/useConversationPdf';
-import type { ChatMessage, StreamToolActivity } from '../../../types/message';
+import type { CommandProposal, ChatMessage, StreamToolActivity } from '../../../types/message';
+import CommandApproval from './CommandApproval';
 import AssistantMessageBubble from './AssistantMessageBubble';
 import MessageComposer, { type ImageComposerProps, type VoiceComposerProps } from './MessageComposer';
 import PdfViewer from './PdfViewer';
@@ -15,6 +16,7 @@ type ChatPanelProps = VoiceComposerProps & ImageComposerProps & {
 	sentImages: Record<string, string>
 	conversationId: string | null
 	messages: ChatMessage[]
+	proposals: CommandProposal[]
 	toolActivity: Record<string, StreamToolActivity[]>
 	content: string
 	model: string
@@ -149,6 +151,7 @@ export default function ChatPanel(props: ChatPanelProps) {
 						))}
 					</div>
 				)}
+				{props.proposals.map((proposal) => <CommandApproval key={proposal.proposal_id} proposal={proposal} />)}
 			</main>
 
 			<MessageComposer

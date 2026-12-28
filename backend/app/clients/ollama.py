@@ -6,6 +6,7 @@ from collections.abc import Generator, Iterator
 from typing import Optional, TypedDict
 from typing_extensions import NotRequired
 from uuid import UUID, uuid4
+from app.services.command_approvals import create_proposal
 from app.services.pdf_search import has_attached_pdf
 
 from app.clients.ollama_tools import TOOL_HANDLERS, TOOLS, run_tool
@@ -95,6 +96,25 @@ def stream_chat(
     think: Optional[bool] = None,
 ) -> Iterator[dict]:
     history = list(messages)
+    if user_id is not None:
+        history.insert(0, {
+            "role": "system",
+            "content": (
+                "When asked what a local file is or contains, call read_file before answering. "
+                "Use the last listed directory to resolve a filename mentioned in a follow-up. "
+                "State what was actually read and never infer contents from just a filename. "
+                "When the user asks what files are in a local folder, call list_files directly. "
+                "Use the directory returned by list_files when resolving follow-up requests "
+                "about its subfolders. Report files and directories in the reply using the "
+                "tool results, and include the inspected path so follow-ups can refer to it. "
+                "For how-to questions, explain the steps without calling run_command. "
+                "Only call run_command when the user expressly asks you to execute, including "
+                "a follow-up confirming they want you to run a previously discussed command. "
+                "To launch Adminer with local Docker Desktop, use "
+                "docker run --name adminer -d -p 127.0.0.1:8080:8080 docker.io/library/adminer "
+                "and substitute the requested host port. Other Docker actions are unsupported."
+            ),
+        })
     if user_id is not None and conversation_id is not None:
         if has_attached_pdf(conversation_id, user_id):
             history.insert(0, {
@@ -138,9 +158,15 @@ def stream_chat(
                 raise OllamaClientError("Ollama exceeded the tool call limit")
 
             history.append(assistant)
-            yield from _run_tool_calls(
-                tool_calls, history, user_id=user_id, conversation_id=conversation_id,
-            )
+            proposed = False
+            for event in _run_tool_calls(tool_calls, history, user_id=user_id, conversation_id=conversation_id):
+                yield event
+                if event["type"] == "command_approval_required":
+                    proposed = True
+                    break
+            if proposed:
+                yield {"type": "content", "content": "Review the command below to approve or cancel it."}
+                break
         else:
             raise OllamaClientError("Ollama exceeded the tool call limit")
 
@@ -219,7 +245,16 @@ def _run_tool_calls(
             result = run_tool(
                 name, function.get("arguments"), user_id=user_id, conversation_id=conversation_id,
             )
-            status = "failed" if "error" in json.loads(result) else "succeeded"
+            payload = json.loads(result)
+            status = "failed" if "error" in payload else "succeeded"
+            if (
+                name == "run_command" and payload.get("status") == "approval_required"
+                and user_id is not None and conversation_id is not None
+            ):
+                proposal = create_proposal(user_id, conversation_id, payload)
+                yield {**activity, "status": "succeeded"}
+                yield {"type": "command_approval_required", **proposal}
+                return
         except Exception:
             yield {**activity, "status": "failed"}
             raise

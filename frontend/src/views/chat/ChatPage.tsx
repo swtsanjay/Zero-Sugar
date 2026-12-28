@@ -5,7 +5,7 @@ import { useMessageListData, useStreamMessage, useStreamRegenerateMessage } from
 import { useAvailableModels, useChatSettings } from '../../hooks/api/usePublic';
 import { useSpokenReply } from '../../hooks/useSpokenReply';
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder';
-import type { ChatMessage, StreamToolActivity } from '../../types/message';
+import type { CommandProposal, ChatMessage, StreamToolActivity } from '../../types/message';
 import ChatPanel from './components/ChatPanel';
 import ConversationSidebar from './components/ConversationSidebar';
 
@@ -25,6 +25,7 @@ export default function ChatPage() {
 	const [content, setContent] = useState('');
 	const [selectedModel, setSelectedModel] = useState('');
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
+	const [proposals, setProposals] = useState<CommandProposal[]>([]);
 	const [toolActivity, setToolActivity] = useState<Record<string, StreamToolActivity[]>>({});
 	const [sendError, setSendError] = useState<string | null>(null);
 	const [regeneratingMessageId, setRegeneratingMessageId] = useState<string | null>(null);
@@ -53,6 +54,11 @@ export default function ChatPage() {
 		}
 	}, [conversationId, messageHistory.dataUpdatedAt, availableModels.data]);
 
+	function addCommandProposal(proposal: CommandProposal) {
+		setProposals((current) => current.some(({ proposal_id }) => proposal_id === proposal.proposal_id)
+			? current : [...current, proposal]);
+	}
+
 	function updateToolActivity(activity: StreamToolActivity) {
 		setToolActivity((current) => {
 			const entries = current[activity.message_id] ?? [];
@@ -65,6 +71,7 @@ export default function ChatPage() {
 
 	const streamedMessage = useStreamMessage({
 		onToolActivity: updateToolActivity,
+		onCommandProposal: addCommandProposal,
 		onStart: (response) => {
 			const optimisticIds = optimisticMessageIds.current;
 			const pending = pendingStreamRef.current;
@@ -160,6 +167,7 @@ export default function ChatPage() {
 
 	const streamedRegeneration = useStreamRegenerateMessage({
 		onToolActivity: updateToolActivity,
+		onCommandProposal: addCommandProposal,
 		onStart: ({ assistant_message }) => {
 			setToolActivity((current) => ({ ...current, [assistant_message.id]: [] }));
 			setMessages((current) => current.map((message) => (
@@ -305,6 +313,7 @@ export default function ChatPage() {
 				image={image}
 				sentImages={sentImages}
 				toolActivity={toolActivity}
+				proposals={proposals.filter((proposal) => proposal.conversation_id === conversationId)}
 				content={content}
 				voice={voice}
 				voiceDraft={voiceDraft}

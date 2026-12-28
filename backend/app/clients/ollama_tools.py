@@ -8,7 +8,9 @@ from app.tools.search_conversations import TOOL as SEARCH_CONVERSATIONS_TOOL, se
 from app.tools.get_conversation_messages import TOOL as GET_CONVERSATION_MESSAGES_TOOL, get_conversation_messages
 from app.tools.search_web import TOOL as SEARCH_WEB_TOOL, search_web
 from app.tools.read_pdf_pages import TOOL as READ_PDF_PAGES_TOOL, read_pdf_pages
-
+from app.tools.read_file import TOOL as READ_FILE_TOOL, read_file
+from app.tools.list_files import TOOL as LIST_FILES_TOOL, list_files
+from app.tools.run_command import TOOL as RUN_COMMAND_TOOL, run_command
 
 TOOLS = [
     GET_CURRENT_TIME_TOOL,
@@ -17,6 +19,9 @@ TOOLS = [
     GET_CONVERSATION_MESSAGES_TOOL,
     SEARCH_WEB_TOOL,
     READ_PDF_PAGES_TOOL,
+    LIST_FILES_TOOL,
+    READ_FILE_TOOL,
+    RUN_COMMAND_TOOL,
 ]
 
 
@@ -32,6 +37,9 @@ TOOL_HANDLERS = {
     "search_conversations": ToolHandler(search_conversations, ("user_id", "conversation_id")),
     "get_conversation_messages": ToolHandler(get_conversation_messages, ("user_id",)),
     "read_pdf_pages": ToolHandler(read_pdf_pages, ("user_id", "conversation_id")),
+    "read_file": ToolHandler(read_file, ("user_id",)),
+    "list_files": ToolHandler(list_files, ("user_id",)),
+    "run_command": ToolHandler(run_command, ("user_id",)),
 }
 
 

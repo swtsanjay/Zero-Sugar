@@ -12,6 +12,9 @@ const toolLabels = new Map([
 	['calculate', 'Calculate'],
 	['search_conversations', 'Search conversations'],
 	['get_conversation_messages', 'Read conversation messages'],
+	['read_file', 'Read file'],
+	['list_files', 'List files'],
+	['run_command', 'Prepare command'],
 	['search_web', 'Search the web'],
 	['search_pdf', 'Search attached PDF'],
 ]);

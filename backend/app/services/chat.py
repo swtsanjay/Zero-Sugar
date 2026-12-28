@@ -197,6 +197,10 @@ def stream_start_conversation(
                     "message_id": assistant_message["id"],
                     "content": chunk["content"],
                 })
+            elif chunk["type"] == "command_approval_required":
+                yield create_sse_event("command_approval_required", {
+                    key: value for key, value in chunk.items() if key != "type"
+                })
             elif chunk["type"] == "tool":
                 yield create_tool_activity_event(assistant_message["id"], chunk)
             elif chunk["type"] == "done":
@@ -337,6 +341,10 @@ def stream_regenerate_message(
                 yield create_sse_event("content", {
                     "message_id": message_id,
                     "content": chunk["content"],
+                })
+            elif chunk["type"] == "command_approval_required":
+                yield create_sse_event("command_approval_required", {
+                    key: value for key, value in chunk.items() if key != "type"
                 })
             elif chunk["type"] == "tool":
                 yield create_tool_activity_event(message_id, chunk)
@@ -503,6 +511,10 @@ def stream_message(
                     },
                 )
 
+            elif chunk["type"] == "command_approval_required":
+                yield create_sse_event("command_approval_required", {
+                    key: value for key, value in chunk.items() if key != "type"
+                })
             elif chunk["type"] == "tool":
                 yield create_tool_activity_event(assistant_message["id"], chunk)
             elif chunk["type"] == "done":

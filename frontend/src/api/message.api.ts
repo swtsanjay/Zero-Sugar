@@ -1,12 +1,13 @@
 import API_ENDPOINTS from '../constants/api-endpoints';
 import type { ApiResponse } from '../types/api';
-import type { CreateMessageInput, CreateMessageResponse, MessageList, RegenerateMessageInput, RegenerateMessageResponse, StreamMessageContent, StreamMessageDone, StreamMessageInput, StreamMessageStart, StreamRegenerateDone, StreamRegenerateStart, StreamToolActivity } from '../types/message';
+import type { CommandProposal, CommandResult, CreateMessageInput, CreateMessageResponse, MessageList, RegenerateMessageInput, RegenerateMessageResponse, StreamMessageContent, StreamMessageDone, StreamMessageInput, StreamMessageStart, StreamRegenerateDone, StreamRegenerateStart, StreamToolActivity } from '../types/message';
 import { apiClient } from './client';
 import { getAccessToken } from '../utils/token-manager';
 
 type StreamMessageHandlers<StartData, DoneData> = {
 	onStart: (data: StartData) => void
 	onContent: (data: StreamMessageContent) => void
+	onCommandProposal?: (data: CommandProposal) => void
 	onToolActivity?: (data: StreamToolActivity) => void
 	onDone?: (data: DoneData) => void
 	onTitle?: () => void
@@ -91,6 +92,7 @@ async function consumeMessageStream<StartData, DoneData>(
 
 		if (event === 'start') handlers.onStart(data as StartData);
 		if (event === 'content') handlers.onContent(data as StreamMessageContent);
+		if (event === 'command_approval_required') handlers.onCommandProposal?.(data as CommandProposal);
 		if (event === 'tool') handlers.onToolActivity?.(data as StreamToolActivity);
 		if (event === 'done') {
 			completedMessage = data as DoneData;
@@ -146,4 +148,12 @@ export function streamRegenerateMessage(
 		handlers,
 		signal,
 	);
+}
+
+export async function decideCommand(proposal: CommandProposal, approved: boolean): Promise<CommandResult> {
+	const { data } = await apiClient.post<CommandResult>(
+		`${API_ENDPOINTS.MESSAGE}/${proposal.conversation_id}`,
+		{ proposal_id: proposal.proposal_id, approved },
+	);
+	return data;
 }

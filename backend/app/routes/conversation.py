@@ -175,6 +175,24 @@ def upload_pdf(
 
 
 
+@router.get("/{conversation_id}/pdf")
+def get_pdf_metadata(conversation_id: UUID, user_id: CurrentUserId):
+    if get_by_id(conversation_id, user_id=user_id) is None:
+        raise NotFoundError("Conversation not found")
+
+    statement = select(
+        PdfAttachment.filename,
+        func.jsonb_array_length(PdfAttachment.pages).label("page_count"),
+    ).where(PdfAttachment.conversation_id == conversation_id)
+    with transaction_scope() as connection:
+        attachment = connection.execute(statement).mappings().one_or_none()
+
+    return success_response(
+        data={"conversation_id": conversation_id, **attachment} if attachment else None,
+        message="PDF attachment checked",
+    )
+
+
 @router.get("/{conversation_id}/pdf/content")
 def get_pdf_content(conversation_id: UUID, user_id: CurrentUserId):
     statement = (

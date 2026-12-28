@@ -1,13 +1,14 @@
 from fastapi import APIRouter, Depends, Query
-from app.schemas.message import MessageCreate, MessageListResponse, MessageRegenerate, StartConversationResponse, NextMessageResponse, RegeneratedMessageResponse
+from app.schemas.message import CommandDecision, MessageCreate, MessageListResponse, MessageRegenerate, StartConversationResponse, NextMessageResponse, RegeneratedMessageResponse
 from app.core.exceptions import NotFoundError
 from app.dependencies.auth import verify_token
 from app.repository.conversation import get_by_id as get_conversation
 from app.repository.message import get_by_id as get_message
 from app.services.chat import list_messages, stream_message, stream_regenerate_message, stream_start_conversation
 from app.core.responses import ApiResponse, success_response
-from fastapi.responses import StreamingResponse
-from typing import Annotated
+from fastapi.responses import JSONResponse, StreamingResponse
+from app.services.command_approvals import execute_proposal, take_proposal
+from typing import Annotated, Union
 from uuid import UUID
 from fastapi import HTTPException
 from app.repository.image import require_pending_image
@@ -48,8 +49,21 @@ def create_message(data: MessageCreate, user_id: CurrentUserId):
     )
 
 @router.post('/{conversation_id}', response_model=NextMessageResponse, status_code=201)
-def create_next_message(conversation_id: UUID, data: MessageCreate, user_id: CurrentUserId):
+def create_next_message(conversation_id: UUID, data: Union[MessageCreate, CommandDecision], user_id: CurrentUserId):
     require_conversation_owner(conversation_id, user_id)
+    if isinstance(data, CommandDecision):
+        proposal = take_proposal(data.proposal_id, user_id, conversation_id)
+        if proposal is None:
+            raise HTTPException(404, "Command proposal expired or was already handled.")
+        if not data.approved:
+            return JSONResponse({"status": "cancelled"})
+        try:
+            result = execute_proposal(proposal, user_id)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        except OSError as error:
+            raise HTTPException(503, "The local command runner is unavailable.") from error
+        return JSONResponse({"status": "completed", **result})
     validate_message_image(data, user_id)
     return StreamingResponse(
         stream_message(

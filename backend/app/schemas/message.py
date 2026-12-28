@@ -70,3 +70,8 @@ class RegeneratedMessageResponse(BaseModel):
 class MessageListResponse(BaseModel):
     items: list[Message]
     pagination: PaginationResponse
+
+
+class CommandDecision(BaseModel):
+    proposal_id: UUID
+    approved: StrictBool
