@@ -3,6 +3,7 @@ import { Alert, Button, Layout, Spin, Typography } from 'antd';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConversationPdf } from '../../../hooks/api/useConversationPdf';
 import type { CommandProposal, ChatMessage, StreamToolActivity } from '../../../types/message';
+import ChatExport from './ChatExport';
 import CommandApproval from './CommandApproval';
 import AssistantMessageBubble from './AssistantMessageBubble';
 import MessageComposer, { type ImageComposerProps, type VoiceComposerProps } from './MessageComposer';
@@ -113,6 +114,10 @@ export default function ChatPanel(props: ChatPanelProps) {
 
 	return (
 		<Content className={`chat-content flex h-full min-h-0 flex-col ${centerVoice ? 'justify-center overflow-y-auto' : 'overflow-hidden'}`}>
+			{conversationId && (
+				<ChatExport key={conversationId} conversationId={conversationId}
+					disabled={props.isSending || props.isHistoryLoading || !messages.length} />
+			)}
 			<main ref={scrollContainerRef} onScroll={handleScroll} className={`flex min-h-0 flex-col px-4 sm:px-6 ${centerVoice ? 'shrink-0 items-center pt-5 text-center' : 'flex-1 overflow-y-auto py-8'} ${messages.length ? '' : 'items-center justify-center text-center'}`}>
 				{props.isHistoryLoading && conversationId && messages.length === 0 ? (
 					<div className="grid flex-1 place-items-center"><Spin /></div>

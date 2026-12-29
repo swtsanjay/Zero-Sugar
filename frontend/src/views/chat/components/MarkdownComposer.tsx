@@ -78,6 +78,29 @@ export default function MarkdownComposer({ value, disabled, focusDraft, onChange
 		if (!disabled && focusDraft) editor?.commands.focus('end');
 	}, [editor, disabled, focusDraft]);
 
+	useEffect(() => {
+		if (!editor || disabled) return;
+
+		function focusOnTyping(event: KeyboardEvent) {
+			if (!editor || event.defaultPrevented || event.isComposing || event.keyCode === 229
+				|| event.ctrlKey || event.metaKey || event.altKey || Array.from(event.key).length !== 1) return;
+
+			const target = event.target;
+			if (!(target instanceof Element) || target.closest(
+				'input, textarea, select, [contenteditable], [role="textbox"], [role="combobox"], '
+				+ '[role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"], dialog',
+			)) return;
+			if (event.key === ' ' && target.closest('button, a[href], [role="button"], [role="switch"]')) return;
+			if (document.querySelector('[aria-modal="true"]') || editor.isFocused || !editor.isEditable) return;
+
+			event.preventDefault();
+			editor.chain().focus('end').insertContent({ type: 'text', text: event.key }).run();
+		}
+
+		window.addEventListener('keydown', focusOnTyping);
+		return () => window.removeEventListener('keydown', focusOnTyping);
+	}, [editor, disabled]);
+
 	const controls = [
 		{ label: 'Bold', icon: <BoldOutlined />, active: active?.bold, toggle: () => editor?.chain().focus().toggleBold().run() },
 		{ label: 'Italic', icon: <ItalicOutlined />, active: active?.italic, toggle: () => editor?.chain().focus().toggleItalic().run() },
