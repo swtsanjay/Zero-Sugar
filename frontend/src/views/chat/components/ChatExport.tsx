@@ -99,7 +99,7 @@ export default function ChatExport({ conversationId, disabled }: { conversationI
 	}
 
 	return (
-		<div className="mx-auto flex w-full max-w-3xl shrink-0 flex-col items-end gap-2 px-4 pt-3 sm:px-6">
+		<div className="flex flex-col items-end gap-2">
 			<Dropdown trigger={['click']} menu={{
 				items: [{ key: 'pdf', label: 'Export as PDF' }, { key: 'json', label: 'Download JSON' }],
 				onClick: ({ key }) => { void exportChat(key); },

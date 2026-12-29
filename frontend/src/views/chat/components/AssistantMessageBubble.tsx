@@ -15,6 +15,8 @@ const toolLabels = new Map([
 	['read_file', 'Read file'],
 	['list_files', 'List files'],
 	['run_command', 'Prepare command'],
+	['search_emails', 'Search Gmail'],
+	['read_email_thread', 'Read Gmail thread'],
 	['search_web', 'Search the web'],
 	['search_pdf', 'Search attached PDF'],
 ]);

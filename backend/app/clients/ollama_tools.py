@@ -11,6 +11,8 @@ from app.tools.read_pdf_pages import TOOL as READ_PDF_PAGES_TOOL, read_pdf_pages
 from app.tools.read_file import TOOL as READ_FILE_TOOL, read_file
 from app.tools.list_files import TOOL as LIST_FILES_TOOL, list_files
 from app.tools.run_command import TOOL as RUN_COMMAND_TOOL, run_command
+from app.tools.search_emails import TOOL as SEARCH_EMAILS_TOOL, search_emails
+from app.tools.read_email_thread import TOOL as READ_EMAIL_THREAD_TOOL, read_email_thread
 
 TOOLS = [
     GET_CURRENT_TIME_TOOL,
@@ -22,6 +24,8 @@ TOOLS = [
     LIST_FILES_TOOL,
     READ_FILE_TOOL,
     RUN_COMMAND_TOOL,
+    SEARCH_EMAILS_TOOL,
+    READ_EMAIL_THREAD_TOOL,
 ]
 
 
@@ -40,6 +44,8 @@ TOOL_HANDLERS = {
     "read_file": ToolHandler(read_file, ("user_id",)),
     "list_files": ToolHandler(list_files, ("user_id",)),
     "run_command": ToolHandler(run_command, ("user_id",)),
+    "search_emails": ToolHandler(search_emails, ("user_id",)),
+    "read_email_thread": ToolHandler(read_email_thread, ("user_id",)),
 }
 
 
